@@ -138,7 +138,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
         'snippet-tabs $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def snippet-tabs
-            [] (%:: respo-ui.schema/TabRoute :tab :range |Range) (%:: respo-ui.schema/TabRoute :tab :literals |Literals) (%:: respo-ui.schema/TabRoute :tab :list-ops "|List Ops") (%:: respo-ui.schema/TabRoute :tab :structures |Structures) (%:: respo-ui.schema/TabRoute :tab :threads |Threads)
+            [] (respo-ui.schema/TabRoute :tab :range |Range) (respo-ui.schema/TabRoute :tab :literals |Literals) (respo-ui.schema/TabRoute :tab :list-ops "|List Ops") (respo-ui.schema/TabRoute :tab :structures |Structures) (respo-ui.schema/TabRoute :tab :threads |Threads)
           :examples $ []
           :schema $ quote $ List (respo-ui.schema/TabRoute Tag)
         'snippets $ %{} 'CodeEntry (:doc |)
