@@ -119,9 +119,9 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "calcit"
-version = "0.48.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13368f2b99d548f9d6374d2c219fbd14679b1682104ac7f4b0364a199bc8798e"
+checksum = "97f95ddd7a9db3fa3d08031878149154aa655fe704a909379c68f975206228dd"
 dependencies = [
  "argh",
  "base64 0.22.1",
