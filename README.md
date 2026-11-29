@@ -7,9 +7,9 @@ playground for evaluating small Calcit programs. The application UI is built
 with Respo, while the evaluator itself runs locally in the browser without a
 server round trip.
 
-前端 CLI、`@calcit/procs` 和浏览器内嵌解释器均使用正式 Calcit **0.49.0**。升级后重装依赖、重建 WASM 和前端，再刷新页面。页面中运行的程序也按 0.49.0 的语法解析和执行。
+前端 CLI、`@calcit/procs` 和浏览器内嵌解释器均使用正式 Calcit **0.51.0**。升级后重装依赖、重建 WASM 和前端，再刷新页面。页面中运行的程序也按 0.51.0 的语法解析和执行。
 
-模块图使用 Reel **0.11.11**、UI **0.16.7**、Respo **0.20.1** 与 JS-FFI **0.2.26**。标签切换使用具名的 `SnippetState`，内部用 `Op | reel.typed/Control` 区分应用操作和开发面板回放。应用生成的历史存档沿用原格式，读取时校验游标列表和示例状态。无法识别的手工存档保留原文，并暂停自动保存。程序日志、运行结果和错误提示仍在页面中显示。
+模块图使用 Reel **0.11.13**、UI **0.16.8**、Respo **0.20.2** 与 JS-FFI **0.2.27**。标签切换使用具名的 `SnippetState`，内部用 `Op | reel.typed/Control` 区分应用操作和开发面板回放。应用生成的历史存档沿用原格式，读取时校验游标列表和示例状态。无法识别的手工存档保留原文，并暂停自动保存。程序日志、运行结果和错误提示仍在页面中显示。
 
 WASM 使用 Rust 1.100.0。Linux CI 使用 wasm-pack 0.15.0。
 
@@ -18,6 +18,8 @@ WASM 使用 Rust 1.100.0。Linux CI 使用 wasm-pack 0.15.0。
 `dist` 仅包含 HTML、JavaScript 和解释器 WASM 三个运行文件，不上传 `target`、`pkg`、源码或调试目录。日志中超过 100% 的 COSCLI 累计计数不能当成目录里有几十 MiB 的文件；它不等于需要上传的文件总量。
 
 release 构建使用 Cargo 的体积优化 `opt-level = "s"` 与 LTO，并关闭 Rust debuginfo；保留完整解释器。先前 0.32.1 的本地产物对照：WASM 从 4,053,257 降至 3,155,329 字节（-22.2%），三文件总量从 4,625,551 降至 3,727,623 字节（-19.4%）。这是本地实际构建值，Linux CI 以自己的构建产物为准；原两个真实 WASM 测试、五个页面样例及语法出错后恢复均通过。
+
+0.51.0 本地构建（macOS arm64、wasm-pack 0.13.1）WASM 为 3,965,361 字节，三文件合计 4,630,005 字节；Linux CI 使用 wasm-pack 0.15.0，产物大小以该环境为准。
 
 COS 继续使用 action 自身的 verify，分块阈值设为 1 MiB，让该 WASM 使用并行分块而非单个大请求，减小失败请求需要重传的数据量。原上传/校验单步上限 10 分钟、独立 PR 前缀、生产 guard 与路径保持；成功构建的原 dist artifact 在后续上传失败时仍保留。上述调整仍须通过实际上传/校验，不将限时失败当作上传成功，也不增加项目侧校验脚本。
 
