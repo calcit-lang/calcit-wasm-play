@@ -7,7 +7,7 @@ playground for evaluating small Calcit programs. The application UI is built
 with Respo, while the evaluator itself runs locally in the browser without a
 server round trip.
 
-前端 CLI、`@calcit/procs` 和浏览器内嵌解释器均使用正式 Calcit **0.51.0**。升级后重装依赖、重建 WASM 和前端，再刷新页面。页面中运行的程序也按 0.51.0 的语法解析和执行。
+前端 CLI、`@calcit/procs` 和浏览器内嵌解释器均使用正式 Calcit **0.52.0**。升级后重装依赖、重建 WASM 和前端，再刷新页面。页面中运行的程序也按 0.52.0 的语法解析和执行。
 
 模块图使用 Reel **0.11.13**、UI **0.16.8**、Respo **0.20.2** 与 JS-FFI **0.2.27**。标签切换使用具名的 `SnippetState`，内部用 `Op | reel.typed/Control` 区分应用操作和开发面板回放。应用生成的历史存档沿用原格式，读取时校验游标列表和示例状态。无法识别的手工存档保留原文，并暂停自动保存。程序日志、运行结果和错误提示仍在页面中显示。
 
