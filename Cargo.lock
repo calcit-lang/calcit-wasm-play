@@ -119,21 +119,19 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "calcit"
-version = "0.53.0"
+version = "0.58.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0cd33d6b1b3cbcbe2365aedaa6df1bcc2fb7bfb61ff69d50d33ec966ce721e85"
+checksum = "33b82d7bc8105b74db2e5221c34713f3770c6c6b126bace8e17376c7bc9966b3"
 dependencies = [
  "argh",
  "base64 0.22.1",
- "bisection_key",
- "calcit_native_ffi",
+ "calcit-cli",
+ "calcit-core",
+ "calcit-js",
  "cirru_edn",
  "cirru_parser",
  "colored",
  "ctrlc",
- "finger_vec",
- "foldhash",
- "getrandom 0.3.4",
  "hex",
  "libloading",
  "md-5",
@@ -142,14 +140,79 @@ dependencies = [
  "regex",
  "rmp-serde",
  "rpds",
+ "semver",
+ "serde",
+ "serde_json",
+ "ureq",
+ "walkdir",
+]
+
+[[package]]
+name = "calcit-cli"
+version = "0.58.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ac68af2f20d6b90279707db6dfb056f077e5f22f5868eba8f436767a4b4c2dd"
+dependencies = [
+ "argh",
+ "bisection_key",
+ "calcit-core",
+ "cirru_edn",
+ "cirru_parser",
+ "colored",
+ "ctrlc",
+ "hex",
+ "libloading",
+ "md-5",
+ "regex",
+ "rmp-serde",
+ "rpds",
+ "semver",
+ "serde",
+ "serde_json",
+ "ureq",
+ "walkdir",
+]
+
+[[package]]
+name = "calcit-core"
+version = "0.58.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fccfbf48b93340f1e5394aa9ce3aaa283344a2b6e296fa25f15907444a82fec4"
+dependencies = [
+ "calcit_native_ffi",
+ "cirru_edn",
+ "cirru_parser",
+ "finger_vec",
+ "foldhash",
+ "getrandom 0.3.4",
+ "hex",
+ "libloading",
+ "md-5",
+ "rmp-serde",
+ "rpds",
  "ryu",
  "semver",
  "serde",
  "serde_json",
  "strum",
  "strum_macros",
- "ureq",
- "walkdir",
+]
+
+[[package]]
+name = "calcit-js"
+version = "0.58.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "03f17dab3c1a986cfb23c6863d3ada31c9f0f02ead9154a6af10620ecf1865a5"
+dependencies = [
+ "base64 0.22.1",
+ "calcit-core",
+ "cirru_edn",
+ "cirru_parser",
+ "finger_vec",
+ "hex",
+ "md-5",
+ "rpds",
+ "serde_json",
 ]
 
 [[package]]
