@@ -71,7 +71,7 @@ jobs:
       - name: Validate Calcit upgrade
         run: |
           set -euo pipefail
-          test "$(calcit --version)" = "0.58.2"
+          test "$(calcit --version)" = "0.60.1"
           test ! -e compact.cirru
           test ! -e package.cirru
           calcit edit format
