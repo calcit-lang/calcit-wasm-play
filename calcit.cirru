@@ -232,7 +232,7 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
-            if config/dev? $ load-console-formatter!
+            if config/dev? $ calcit.js/load-console-formatter!
             let
                 restored $ match
                   browser/storage-get $ :storage-key config/site
@@ -338,9 +338,9 @@
               :tags $ #{} :unit
         'register-log! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn register-log! ()
-            js-set js/window |_calcit_log $ fn (content)
+            calcit.js/js-set js/window |_calcit_log $ fn (content)
               append-result! $ contract/expect-string |WASM-log content
-            js-set js/window |_calcit_error $ fn (content)
+            calcit.js/js-set js/window |_calcit_error $ fn (content)
               append-result! $ contract/expect-string |WASM-error content
             , &unit
           :examples $ []
