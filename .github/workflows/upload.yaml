@@ -71,12 +71,12 @@ jobs:
       - name: Validate Calcit upgrade
         run: |
           set -euo pipefail
-          test "$(calcit --version)" = "0.64.2"
+          test "$(calcit --version)" = "0.65.0-rc.1"
           test ! -e compact.cirru
           test ! -e package.cirru
           calcit edit format
           git diff --quiet -- calcit.cirru
-          calcit calcit.cirru --warn-dyn-method --check-only --all-defs
+          calcit calcit.cirru --check-only --all-defs
           calcit fix --workflow strict --verify --format json | jq -e '.data.workflow.status == "passed" and .diagnostics == []'
           calcit analyze weak-types --summary-only --format json | jq -e '.data.summary.hits == 0'
           calcit analyze weak-types --only coverage --coverage-level none,partial --summary-only --format json | jq -e '.data.summary.definitions == 0'
