@@ -97,7 +97,11 @@
                   :inner-text |Examples
                 space-x 16
                 button $ {} (:class-name css/button) (:inner-text |Run)
-                  :on-click $ fn (e d!) (run-calcit!)
+                  :on-click $ fn (e d!)
+                    hint-fn $ Fn respo.schema/RespoEvent
+                      Fn schema/Op $ -> Unit
+                      -> Unit
+                    run-calcit!
               div ({})
                 a $ {} (:href |https://github.com/calcit-lang/calcit-wasm-play) (:target |_blank) (:inner-text "|Git Repo")
           :examples $ []
@@ -110,7 +114,10 @@
                   get snippets $ decode-map-as ss 'Tag
                   , initial-code-sample
               browser/set-timeout!
-                fn () (codearea el) &unit
+                fn ()
+                  (js-cast codearea (Fn respo.dom/DomElement (-> JsValue) (:features :js-ffi)))
+                    , el
+                  , &unit
                 , 0
             when (= action :update)
               browser/element-set-value! (browser/element-host el)
@@ -131,7 +138,9 @@
                 code $ browser/element-value code-el
                 _v $ js/Reflect.set result-el |innerText |
                 start $ shared/performance-now
-                result $ contract/expect-string |run-code $ run-code code
+                result $ contract/expect-string |run-code $
+                  js-cast run_code $ Fn String (-> JsValue) (:features :js-ffi)
+                  , code
                 cost $ - (shared/performance-now) start
               append-result! $ str &newline result &newline &newline cost |ms
           :examples $ []
@@ -186,13 +195,13 @@
             respo.comp.space :refer $ space-x
             reel.comp.reel :refer $ comp-controlled-reel
             app.config :refer $ dev?
-            |../pkg/calcit_wasm_play :refer $ run-code
             |@mvc-works/codearea :refer $ codearea
             respo-ui.comp :refer $ comp-tabs
             app.schema :as schema
             js-ffi.browser :as browser
             js-ffi.shared :as shared
             js-ffi.contract :as contract
+            |../pkg/calcit_wasm_play :refer $ run_code
     'app.config $ %{} 'FileEntry
       :defs $ {}
         'Site $ %{} 'CodeEntry (:doc |)
@@ -206,8 +215,7 @@
           :examples $ []
           :schema $ quote Bool
         'site $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ def site
-            %{} Site $ :storage-key |workflow
+          :code $ quote $ def site (Site :storage-key |workflow)
           :examples $ []
           :schema $ quote Site
       :ns $ %{} 'NsEntry (:doc |)
@@ -226,9 +234,10 @@
               (reel.typed/Control control) (typed/apply-control updater @*reel control)
               (app.schema/Op action)
                 typed/record-op updater @*reel action (generate-id!) (now-ms)
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
@@ -239,7 +248,6 @@
                   (:some raw) (restore-storage! raw)
                   (:none) (Result :ok &unit)
               render-app!
-              add-watch! *reel :changes $ fn (reel prev) (render-app!)
               listen-devtools! |k on-reel-control!
               match restored
                 (:ok _)
@@ -253,10 +261,15 @@
                     , &unit
                 (:err error)
                   do
-                    hud! |error $ str "|Could not restore saved state. Automatic saving is paused: " error
+                      js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+                      , |error $ str "|Could not restore saved state. Automatic saving is paused: " error
                     , &unit
-            -> (init)
-              .!then $ fn (w) (js/console.log "|loaded wasm" w) &unit
+            ->
+                js-cast init $ Fn (-> js-ffi.shared/PromiseHost) (:features :js-ffi)
+              .!then $ fn (w)
+                hint-fn $ Fn JsValue $ -> Unit
+                js/console.log "|loaded wasm" w
+                , &unit
             register-log!
             println "|App started."
             , &unit
@@ -270,7 +283,7 @@
         'on-reel-control! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn on-reel-control! (control) (dispatch! control)
           :examples $ []
-          :schema $ quote $ Fn typed/Control (-> Unit) (:features :js-ffi :state)
+          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
             println "|Saved at" $ :iso $ date-now-snapshot
@@ -281,7 +294,7 @@
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'read-saved-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn read-saved-store (raw)
-            match (raw.parse-cirru-edn)
+            match (edn:parse raw)
               (:ok data)
                 match
                   try-decode-map-as data $ Map Tag $ Map Tag app.schema/SavedStateValue
@@ -339,8 +352,10 @@
         'register-log! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn register-log! ()
             calcit.js/js-set js/window |_calcit_log $ fn (content)
+              hint-fn $ Fn JsValue $ -> Unit
               append-result! $ contract/expect-string |WASM-log content
             calcit.js/js-set js/window |_calcit_error $ fn (content)
+              hint-fn $ Fn JsValue $ -> Unit
               append-result! $ contract/expect-string |WASM-error content
             , &unit
           :examples $ []
@@ -348,14 +363,16 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!)
+              do (clear-cache!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
-              hud! |error build-errors
+                render-app!
+                (js-cast hud! (Fn String String (-> Unit) (:features :js-ffi)))
+                  , |ok~ |Ok
+              (js-cast hud! (Fn String JsObject (-> Unit) (:features :js-ffi)))
+                , |error build-errors
             , &unit
           :examples $ []
-          :schema $ quote $ Fn (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'render-app! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-app! ()
             render-with! (mount-target)
@@ -378,17 +395,29 @@
           :examples $ []
           :schema $ quote $ Fn String
             -> $ Result Unit String
-            :features :js-ffi :state
+            :features :io :js-ffi :state
         'write-saved-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn write-saved-store (store)
-            format-cirru-edn $ {} $ :states
-              match (:snippet-state store)
-                (:none)
-                  {} $ :cursor $ []
-                (:some state)
-                  {}
-                    :cursor $ []
-                    :data $ &struct:to-map state
+            let
+                empty-cursor $ EdnValue :list $ []
+                states $ match (:snippet-state store)
+                  (:none)
+                    EdnValue :map $ {} $
+                      EdnValue :tag |cursor
+                      , empty-cursor
+                  (:some state)
+                    EdnValue :map $ {}
+                        EdnValue :tag |cursor
+                        , empty-cursor
+                      (EdnValue :tag |data)
+                        EdnValue :map $ {}
+                            EdnValue :tag |content
+                            EdnValue :string $ :content state
+                          (EdnValue :tag |snippet)
+                            EdnValue :tag $ to-string $ :snippet state
+              edn:format $ EdnValue :map $ {}
+                  EdnValue :tag |states
+                  , states
           :examples $ []
           :schema $ quote $ Fn schema/Store (-> String)
       :ns $ %{} 'NsEntry (:doc |)
