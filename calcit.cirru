@@ -28,7 +28,7 @@
                 :inner-text "|code here..."
                 :id |code
                 :on-keydown $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
                     -> Unit
                     :features :js-ffi
@@ -61,7 +61,7 @@
                       Some $ :snippet state
                       , :vertical? $ Some true
                     , snippet-tabs $ fn (info d!)
-                      hint-fn $ Fn (respo-ui.schema/TabRoute Tag)
+                      fn-type $ Fn (respo-ui.schema/TabRoute Tag)
                         Fn schema/Op $ -> Unit
                         -> Unit
                       match info $
@@ -98,7 +98,7 @@
                 space-x 16
                 button $ {} (:class-name css/button) (:inner-text |Run)
                   :on-click $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn schema/Op $ -> Unit
                       -> Unit
                     run-calcit!
@@ -267,7 +267,7 @@
             ->
                 js-cast init $ Fn (-> js-ffi.shared/PromiseHost) (:features :js-ffi)
               .!then $ fn (w)
-                hint-fn $ Fn JsValue $ -> Unit
+                fn-type $ Fn JsValue $ -> Unit
                 js/console.log "|loaded wasm" w
                 , &unit
             register-log!
@@ -352,10 +352,10 @@
         'register-log! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn register-log! ()
             calcit.js/js-set js/window |_calcit_log $ fn (content)
-              hint-fn $ Fn JsValue $ -> Unit
+              fn-type $ Fn JsValue $ -> Unit
               append-result! $ contract/expect-string |WASM-log content
             calcit.js/js-set js/window |_calcit_error $ fn (content)
-              hint-fn $ Fn JsValue $ -> Unit
+              fn-type $ Fn JsValue $ -> Unit
               append-result! $ contract/expect-string |WASM-error content
             , &unit
           :examples $ []
@@ -377,10 +377,10 @@
           :code $ quote $ defn render-app! ()
             render-with! (mount-target)
               fn ()
-                hint-fn $ Fn $ -> respo.schema/Component
+                fn-type $ Fn $ -> respo.schema/Component
                 comp-container @*reel on-reel-control!
               fn (op)
-                hint-fn $ Fn schema/Op $ -> Unit
+                fn-type $ Fn schema/Op $ -> Unit
                 dispatch! op
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :state)
