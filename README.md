@@ -2,7 +2,7 @@
 
 Demo http://repo.calcit-lang.org/calcit-wasm-play/
 
-在线浏览源码（Calcit Viewer）：[calcit-lang/calcit-wasm-play](https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/calcit-wasm-play)
+在线浏览源码（Calcit Viewer）：<a href="https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/calcit-wasm-play" target="_blank" rel="noopener noreferrer">calcit-lang/calcit-wasm-play</a>
 
 This project embeds the Calcit runtime in WebAssembly and provides an in-browser
 playground for evaluating small Calcit programs. The application UI is built
