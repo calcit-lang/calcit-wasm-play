@@ -17,14 +17,17 @@
               js/Reflect.set element |innerText $ str previous &newline content
             , &unit
           :schema $ quote $ Fn String (-> Unit) (:features :js-ffi)
+        'clear-result! $ %{} 'CodeEntry
+          :code $ quote $ defn clear-result! ()
+            let
+                result-el $ .unwrap $ browser/query-selector |#result
+                _v $ js/Reflect.set result-el |innerText "|;; Output cleared — press Run (⌘↵)"
+              , &unit
+          :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
         'comp-codearea $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-codearea (s)
             [] (effect-codearea s)
-              textarea $ {}
-                :class-name $ str-spaced css/font-code css/flex style-code
-                :spellcheck false
-                :inner-text "|code here..."
-                :id |code
+              textarea $ {} (:class-name |pg-editor) (:spellcheck false) (:inner-text "|;; loading...") (:id |code)
                 :on-keydown $ fn (e d!)
                   fn-type $ Fn respo.schema/RespoEvent
                     Fn schema/Op $ -> Unit
@@ -37,8 +40,11 @@
                       meta? $ .unwrap-or
                         js-nullish->option $ :meta? e
                         , false
+                      ctrl? $ .unwrap-or
+                        js-nullish->option $ :ctrl? e
+                        , false
                     when
-                      and (= 13 keycode) meta?
+                      and (= 13 keycode) (or meta? ctrl?)
                       run-calcit!
                       .prevent-default! $ :event e
                     , &unit
@@ -47,29 +53,54 @@
           :code $ quote $ defcomp comp-container (reel on-control)
             let
                 store $ :store reel
-                state $ .unwrap-or (:snippet-state store) (schema/SnippetState :content | :snippet :range)
+                state $ .unwrap-or (:snippet-state store) (schema/SnippetState :content | :snippet :basics)
+                selected-tab $ :snippet state
               div
-                {} $ :class-name $ str-spaced css/preset css/fullscreen css/global css/column
+                {} $ :class-name |pg-shell
                 comp-nav
                 div
-                  {} $ :class-name $ str-spaced css/expand css/row style-body
-                  comp-tabs
-                    respo-ui.schema/TabsOptions :selected
-                      Some $ :snippet state
-                      , :vertical? $ Some true
-                    , snippet-tabs $ fn (info d!)
-                      fn-type $ Fn (respo-ui.schema/TabRoute Tag)
-                        Fn schema/Op $ -> Unit
-                        -> Unit
-                      match info $
-                        :tab selected label
-                        d! $ schema/Op :select-snippet $ schema/SnippetState :content (:content state) :snippet selected
-                  comp-codearea $ :snippet state
-                  pre
-                    {}
-                      :class-name $ str-spaced css/expand css/font-code style-result
-                      :id |result
-                    <> "|;; logs in Console, open Console to read"
+                  {} $ :class-name |pg-body
+                  div
+                    {} $ :class-name |pg-sidebar
+                    div $ {} (:class-name |pg-sidebar-title) (:inner-text |Examples)
+                    keyed->
+                      {} $ :class-name |pg-demo-list
+                      .map snippet-tabs $ fn (info)
+                        match info $
+                          :tab tab-key label
+                          respo.core/keyed-element (str tab-key)
+                            button $ {}
+                              :class-name $ if (= tab-key selected-tab) "|pg-demo-item pg-demo-item-active" |pg-demo-item
+                              :inner-text label
+                              :on-click $ fn (e d!)
+                                fn-type $ Fn respo.schema/RespoEvent
+                                  Fn schema/Op $ -> Unit
+                                  -> Unit
+                                d! $ schema/Op :select-snippet $ schema/SnippetState :content (:content state) :snippet tab-key
+                  div
+                    {} $ :class-name |pg-panes
+                    div
+                      {} $ :class-name |pg-pane
+                      div
+                        {} $ :class-name |pg-pane-head
+                        span $ {} $ :inner-text |Editor
+                        span $ {} (:class-name |pg-hint) (:inner-text "|⌘↵ / Ctrl↵ to run")
+                      comp-codearea selected-tab
+                    div
+                      {} $ :class-name "|pg-pane pg-pane-console"
+                      div
+                        {} $ :class-name |pg-pane-head
+                        span $ {} $ :inner-text |Output
+                        button $ {} (:class-name |pg-clear-btn) (:inner-text |Clear)
+                          :on-click $ fn (e d!)
+                            fn-type $ Fn respo.schema/RespoEvent
+                              Fn schema/Op $ -> Unit
+                              -> Unit
+                              :features :js-ffi
+                            clear-result!
+                      pre
+                        {} (:class-name |pg-result) (:id |result)
+                        <> "|;; Press Run (⌘↵ / Ctrl↵) to execute in Calcit 0.80.6 WASM"
                 if dev?
                   Some $ comp-controlled-reel reel ({}) on-control
                   , None
@@ -80,26 +111,32 @@
         'comp-nav $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-nav ()
             div
-              {} $ :class-name $ str-spaced css/row-parted style-header
+              {} $ :class-name |pg-header
               div
-                {} $ :class-name $ str-spaced css/row-middle
-                <> "|Playground of"
-                space-x 4
-                a $ {} (:href |http://calcit-lang.org) (:class-name style-logo) (:target |_blank) (:inner-text |Calcit)
-                space-x 16
-                a $ {}
-                  :href |https://github.com/calcit-lang/calcit/discussions/79#discussioncomment-1653493
-                  :target |_blank
-                  :inner-text |Examples
-                space-x 16
-                button $ {} (:class-name css/button) (:inner-text |Run)
+                {} $ :class-name |pg-brand
+                a
+                  {} (:href |https://calcit-lang.org) (:class-name |pg-logo-link) (:target |_blank)
+                  span $ {} $ :class-name |pg-logo-dot
+                  span $ {} $ :inner-text "|Calcit Playground"
+                span $ {} (:class-name |pg-badge) (:inner-text "|WASM v0.80.6")
+              div
+                {} $ :class-name |pg-actions
+                button $ {} (:class-name "|pg-btn pg-btn-run") (:inner-text "|▶ Run")
                   :on-click $ fn (e d!)
                     fn-type $ Fn respo.schema/RespoEvent
                       Fn schema/Op $ -> Unit
                       -> Unit
+                      :features :js-ffi
                     run-calcit!
-              div ({})
-                a $ {} (:href |https://github.com/calcit-lang/calcit-wasm-play) (:target |_blank) (:inner-text "|Git Repo")
+                div
+                  {} $ :class-name |pg-nav-links
+                  a $ {}
+                    :href |https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/calcit-wasm-play
+                    :class-name |pg-link
+                    :target |_blank
+                    :inner-text |Viewer
+                  a $ {} (:href |https://github.com/calcit-lang/calcit) (:class-name |pg-link) (:target |_blank) (:inner-text |Calcit)
+                  a $ {} (:href |https://github.com/calcit-lang/calcit-wasm-play) (:class-name |pg-link) (:target |_blank) (:inner-text |GitHub)
           :schema $ quote $ Fn (-> respo.schema/Component)
         'effect-codearea $ %{} 'CodeEntry
           :code $ quote $ defeffect effect-codearea (ss) (action el at?)
@@ -121,7 +158,7 @@
                   , initial-code-sample
           :schema $ quote $ Fn Tag (-> respo.schema/Effect) (:features :js-ffi)
         'initial-code-sample $ %{} 'CodeEntry
-          :code $ quote $ def initial-code-sample "|\nprintln (range 100)\n\nprintln $ str \"|hello world\"\n\nlet\n    fact $ fn (acc x)\n      if (>= x 1)\n        recur (* x acc) (dec x)\n        , acc\n  println $ fact 1 10\n"
+          :code $ quote $ def initial-code-sample "|defn fact (acc n)\n  fn-type $ Fn Number Number (-> Number)\n  if (<= n 1) acc\n    recur (* acc n) (dec n)\n\nprintln \"|Hello, Calcit 0.80.6 in WebAssembly!\"\nprintln \"|10! =\" (fact 1 10)\nprintln \"|Squares:\" $ .map (range 1 8) $ fn (x) (* x x)\n"
           :schema $ quote String
         'run-calcit! $ %{} 'CodeEntry
           :code $ quote $ defn run-calcit! ()
@@ -139,48 +176,28 @@
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
         'snippet-tabs $ %{} 'CodeEntry
           :code $ quote $ def snippet-tabs
-            [] (respo-ui.schema/TabRoute :tab :range |Range) (respo-ui.schema/TabRoute :tab :literals |Literals) (respo-ui.schema/TabRoute :tab :list-ops "|List Ops") (respo-ui.schema/TabRoute :tab :structures |Structures) (respo-ui.schema/TabRoute :tab :threads |Threads)
-          :schema $ quote $ List (respo-ui.schema/TabRoute Tag)
+            [] (TabRoute :tab :basics "|Quick Start") (TabRoute :tab :literals |Literals) (TabRoute :tab :pipelines |Pipelines) (TabRoute :tab :structs |Structs) (TabRoute :tab :enums "|Enums & Match") (TabRoute :tab :traits |Traits) (TabRoute :tab :result "|Option & Result") (TabRoute :tab :json "|JSON & EDN") (TabRoute :tab :macros "|Macros & AST") (TabRoute :tab :algorithms |Algorithms)
+          :schema $ quote $ List (TabRoute Tag)
         'snippets $ %{} 'CodeEntry
           :code $ quote $ def snippets
-            {} (:range initial-code-sample)
-              :literals "|println 1\n\nprintln true false\n\nprintln \"|this is a string\"\n\nprintln :keyword-a\n"
-              :structures "|println $ [] 1 2 3 4\n\nprintln $ {}\n  :a 10\n  :b $ [] 20\n  :c $ {}\n    :d true\n\nprintln $ #{} :a :b :c\n\nlet\n    Demo $ defstruct Demo (:name 'String) (:data 'Number)\n  println \"|special structure a Struct\"\n    %{} Demo\n      :name |demo\n      :data 1\n"
-              :list-ops "|println $ [] 1 2 3 4\n\nprintln $ range 100\n\nprintln $ .foldl (range 20) 0 &+\n\nprintln $ .append (range 10) 11\n\nprintln $ .slice (range 10) 4 $ Option :some 6\n"
-              :threads "|-> (range 10)\n  map $ fn (x) $ * x x\n  .foldl 0 &+\n  println\n\n->\n  {}\n    :a 1\n    :b 20\n  filter-map-kv $ fn (k v)\n    MapEntryDecision :keep v k\n  println\n"
+            {} (:basics initial-code-sample)
+              :literals "|println \"|Numbers:\" 42 3.14 -7\nprintln \"|Booleans:\" true false\nprintln \"|Strings & Tags:\" \"|hello calcit\" :ok :in-progress\nprintln \"|List:\" $ [] 1 2 3 4\nprintln \"|Map:\" $ {} (:lang |Calcit) (:target :wasm) (:typed? true)\nprintln \"|Set:\" $ #{} :native :js :wasm\n"
+              :pipelines "|let\n    sum-even-squares $ -> (range 1 11)\n      .filter $ fn (x) (= 0 (.rem x 2))\n      .map $ fn (x) (* x x)\n      .foldl 0 &+\n  println \"|Sum of even squares (1..10):\" sum-even-squares\n\nprintln \"|Slice 3..7:\" $ .slice (range 10) 3 (Some 7)\n\nlet\n    doubled $ -> ({} (:a 1) (:b 20) (:c 300))\n      filter-map-kv $ fn (k v)\n        if (> v 10)\n          MapEntryDecision :keep k (* v 2)\n          MapEntryDecision :drop\n  println \"|Filtered map:\" doubled\n"
+              :structs "|defstruct Point\n  :x Number\n  :y Number\n\ndefn dist-sq (p)\n  fn-type $ Fn Point (-> Number)\n  + (* (:x p) (:x p)) (* (:y p) (:y p))\n\nlet\n    p1 $ Point :x 3 :y 4\n    p2 $ .assoc p1 :x 6\n  println \"|p1:\" p1 \"|dist^2:\" (dist-sq p1)\n  println \"|p2:\" p2 \"|dist^2:\" (dist-sq p2)\n"
+              :enums "|defenum Shape\n  :circle Number\n  :rect Number Number\n\ndefn area (s)\n  fn-type $ Fn Shape (-> Number)\n  match s\n    (:circle r) (* 3.14159 (* r r))\n    (:rect w h) (* w h)\n\nlet\n    shapes $ [] (Shape :circle 5) (Shape :rect 4 6)\n  .each shapes $ fn (s)\n    println s \"|=> area =\" (area s)\n"
+              :traits "|deftrait Describable\n  .describe $ Fn Self (-> String)\n\ndefstruct User\n  :name String\n  :role Tag\n  :impls Describable\n\ndefimpl User Describable\n  .describe $ fn (self)\n    str (:name self) \"| (\" (:role self) \"|)\"\n\nlet\n    u $ User :name |Ada :role :admin\n  println \"|Describe:\" (.describe u)\n"
+              :result "|defn safe-div (a b)\n  fn-type $ Fn Number Number (-> (Result Number String))\n  if (= b 0)\n    Result :err \"|division by zero\"\n    Result :ok (/ a b)\n\ndefn compute (x y z)\n  fn-type $ Fn Number Number Number (-> (Result Number String))\n  let?\n      r1 $ safe-div x y\n      r2 $ safe-div r1 z\n    Result :ok (+ r2 1)\n\nprintln \"|100 / 5 / 2 + 1 =\" (compute 100 5 2)\nprintln \"|100 / 0 / 2 + 1 =\" (compute 100 0 2)\nprintln \"|let-some?:\" $ let-some?\n    a (Some 10)\n    b (Some 32)\n  Some (+ a b)\n"
+              :json "|let\n    raw \"|{\\\"project\\\":\\\"Calcit\\\",\\\"targets\\\":[\\\"native\\\",\\\"js\\\",\\\"wasi\\\"],\\\"fast\\\":true}\"\n    parsed $ json:parse raw\n  println \"|Parsed JsonValue:\" parsed\n\nlet\n    doc $ JsonValue :object $ {}\n      |greeting $ JsonValue :string \"|Hello from WASM\"\n      |items $ JsonValue :array $ [] (JsonValue :number 1) (JsonValue :number 2)\n  println \"|Encoded JSON:\" (.to-json doc)\n\nprintln \"|Cirru EDN:\" $ format-cirru-edn ({} (:ok true) (:nums ([] 1 2 3)))\n"
+              :macros "|println \"|1) Expand threading macro ->:\"\nprintln $ macroexpand $ quote\n  -> x (inc) (* 2) (str \"|val=\")\n\nprintln \"|2) Expand when macro:\"\nprintln $ macroexpand $ quote\n  when (> n 0) (println n)\n\nlet\n    op $ quote +\n    args $ [] (quote 10) (quote 20) (quote 12)\n  println \"|3) Quasiquote AST:\" $ quasiquote (~op ~@args)\n"
+              :algorithms "|defn fib (n a b)\n  fn-type $ Fn Number Number Number (-> Number)\n  if (<= n 0) a\n    recur (dec n) b (+ a b)\n\ndefn qsort (xs)\n  fn-type $ Fn (List Number) (-> (List Number))\n  if (<= (.len xs) 1) xs\n    let\n        pivot $ .unwrap (.first xs)\n        rest-xs $ .slice xs 1 None\n        smaller $ .filter rest-xs $ fn (x) (< x pivot)\n        larger $ .filter rest-xs $ fn (x) (>= x pivot)\n      concat (qsort smaller) ([] pivot) (qsort larger)\n\nprintln \"|fib(30) =\" (fib 30 0 1)\nprintln \"|qsort:\" $ qsort ([] 38 27 43 3 9 82 10 1)\n"
           :schema $ quote $ Map Tag String
-        'style-body $ %{} 'CodeEntry
-          :code $ quote $ defstyle style-body
-            {} $ |& $ {} (:overscroll-behavior-y :none) (:overscroll-behavior-x :none) (:padding-left 4)
-          :schema $ quote String
-        'style-code $ %{} 'CodeEntry
-          :code $ quote $ defstyle style-code
-            {} $ |& $ {} (:height |100%) (:padding |8px)
-              :border-color $ hsl 200 80 80
-              :border-radius |6px
-              ; :outline $ str "|1px solid " $ hsl 200 80 60
-          :schema $ quote String
-        'style-header $ %{} 'CodeEntry
-          :code $ quote $ defstyle style-header
-            {} $ |& $ {} (:padding "|0 8px")
-          :schema $ quote String
-        'style-logo $ %{} 'CodeEntry
-          :code $ quote $ defstyle style-logo ({})
-          :schema $ quote String
-        'style-result $ %{} 'CodeEntry
-          :code $ quote $ defstyle style-result
-            {} $ |& $ {} (:background-color |#eee) (:padding "|24px 8px 200px 8px") (:line-height |1.4) (:font-size 13)
-          :schema $ quote String
       :ns $ %{} 'NsEntry $ :code
-        quote $ ns app.comp.container $ :require (respo-ui.css :as css)
-          respo.util.format :refer $ hsl
-          respo.css :refer $ defstyle
-          respo.core :refer $ defcomp defeffect <> >> div button textarea span input a pre
-          respo.comp.space :refer $ space-x
+        quote $ ns app.comp.container $ :require
+          respo.core :refer $ defcomp defeffect <> div button textarea span a pre keyed->
           reel.comp.reel :refer $ comp-controlled-reel
           app.config :refer $ dev?
           |@mvc-works/codearea :refer $ codearea
-          respo-ui.comp :refer $ comp-tabs
+          respo-ui.schema :refer $ TabRoute
           app.schema :as schema
           js-ffi.browser :as browser
           js-ffi.shared :as shared

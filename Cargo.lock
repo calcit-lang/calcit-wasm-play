@@ -119,9 +119,9 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "calcit"
-version = "0.61.0"
+version = "0.80.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7fa016373d1d495b768133ba8f7406bb091823a11d5cc7a12abf9a711104545e"
+checksum = "51f54e2ee21be09e689b3951eee1206a8151e04cddd8184e380f54a2544659df"
 dependencies = [
  "argh",
  "base64 0.22.1",
@@ -149,9 +149,9 @@ dependencies = [
 
 [[package]]
 name = "calcit-cli"
-version = "0.61.0"
+version = "0.80.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ece5a7a76ceb47fd6378cffc75c678b7cfa5cd0e168ff5535d13ba9f5cf51777"
+checksum = "cabb03c9a3a60db3adb684170f95e3a6c03441a7de1ec4bbe201d97ac5d9a670"
 dependencies = [
  "argh",
  "bisection_key",
@@ -175,9 +175,9 @@ dependencies = [
 
 [[package]]
 name = "calcit-core"
-version = "0.61.0"
+version = "0.80.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a69b193f4b4e95fd7443385227436f012b8d764ce540d0c0d2e2adaf3bb48194"
+checksum = "a646179866384662eea405138a1b960ffec1d610106902369658b962ce8dab37"
 dependencies = [
  "calcit_native_ffi",
  "cirru_edn",
@@ -200,15 +200,12 @@ dependencies = [
 
 [[package]]
 name = "calcit-js"
-version = "0.61.0"
+version = "0.80.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3085f43edbb3f779863a009c523bd79f17f9e6ffbec45c9910237fe0cf9b7beb"
+checksum = "1992c73e14ea77819725f0910a51391d79ad20af62e8feb8312ec9ff9a26aab1"
 dependencies = [
  "base64 0.22.1",
  "calcit-core",
- "cirru_edn",
- "cirru_parser",
- "finger_vec",
  "hex",
  "md-5",
  "rpds",
@@ -256,9 +253,9 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "cirru_edn"
-version = "0.8.2"
+version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0aaef6ec8c941fd5c10b110df2163c0a84a5d5ada2a82109de3d836ca82ea94"
+checksum = "30543ffbd676a33e1cc7d3206819e0596c0f54979be9089e58e129841c0aa7d9"
 dependencies = [
  "cirru_parser",
  "cjk",

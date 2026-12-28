@@ -1,23 +1,348 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Play Calcit</title>
-  <meta content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no" name="viewport" >
-  <meta name="description" content="Play with Calcit Lang in your browser.">
-  <meta name="keywords" content="Calcit, programming language, functional programming, WebAssembly, online editor">
-  <meta property="og:title" content="Play Calcit">
-  <meta property="og:description" content="Play with Calcits in your browser in WASM.">
+  <title>Calcit Playground · WASM v0.80.6</title>
+  <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport">
+  <meta name="description" content="Play with Calcit Lang (v0.80.6) directly in your browser via WebAssembly.">
+  <meta name="keywords" content="Calcit, programming language, functional programming, WebAssembly, WASI, online playground">
+  <meta property="og:title" content="Calcit Playground · WASM v0.80.6">
+  <meta property="og:description" content="Run statically typed Calcit 0.80.6 code in your browser via WebAssembly.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://cdn.tiye.me/logo/calcit.png">
   <meta property="og:url" content="https://calcit-lang.org">
   <link rel="icon" type="image/png" href="https://cdn.tiye.me/logo/calcit.png"/>
   <link rel="stylesheet" type="text/css" href="https://cdn.tiye.me/favored-fonts/main-fonts.css">
+  <style>
+    :root {
+      --pg-canvas: #f3f5f8;
+      --pg-surface: #ffffff;
+      --pg-surface-hover: #edf1f7;
+      --pg-border: rgba(15, 23, 42, 0.1);
+      --pg-border-strong: rgba(15, 23, 42, 0.16);
+      --pg-text: #0f172a;
+      --pg-text-secondary: #475569;
+      --pg-text-muted: #64748b;
+      --pg-primary: #2563eb;
+      --pg-primary-hover: #1d4ed8;
+      --pg-primary-soft: #e8f1ff;
+      --pg-accent-bg: #e6f7ed;
+      --pg-accent-ink: #157347;
+      --pg-console-bg: #0f172a;
+      --pg-console-header: #1e293b;
+      --pg-console-text: #e2e8f0;
+      --pg-console-muted: #94a3b8;
+      --pg-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --pg-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", Inter, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--pg-canvas);
+      color: var(--pg-text);
+      font-family: var(--pg-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      height: 100%;
+      width: 100%;
+    }
+
+    .pg-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      background: var(--pg-canvas);
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .pg-header {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--pg-surface);
+      border-bottom: 1px solid var(--pg-border);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .pg-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .pg-logo-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--pg-text);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.015em;
+    }
+    .pg-logo-link:hover { color: var(--pg-primary); }
+    .pg-logo-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: url("https://cdn.tiye.me/logo/calcit.png") center / contain no-repeat;
+      flex-shrink: 0;
+    }
+    .pg-badge {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--pg-mono);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--pg-accent-bg);
+      color: var(--pg-accent-ink);
+      white-space: nowrap;
+    }
+    .pg-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pg-btn {
+      border: 1px solid var(--pg-border-strong);
+      background: var(--pg-surface);
+      color: var(--pg-text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+    .pg-btn:hover {
+      background: var(--pg-surface-hover);
+      color: var(--pg-text);
+    }
+    .pg-btn:active { transform: scale(0.98); }
+    .pg-btn-run {
+      background: var(--pg-primary);
+      border-color: transparent;
+      color: #ffffff;
+      padding: 6px 14px;
+      box-shadow: 0 1px 2px rgba(37, 99, 235, 0.28);
+    }
+    .pg-btn-run:hover {
+      background: var(--pg-primary-hover);
+      color: #ffffff;
+    }
+    .pg-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .pg-link {
+      color: var(--pg-text-secondary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .pg-link:hover { color: var(--pg-primary); }
+
+    /* Main 3-Pane Studio Body */
+    .pg-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    /* Left Demo Sidebar */
+    .pg-sidebar {
+      width: 196px;
+      flex-shrink: 0;
+      background: var(--pg-surface);
+      border: 1px solid var(--pg-border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pg-sidebar-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--pg-text-muted);
+      padding: 12px 14px 8px;
+      border-bottom: 1px solid var(--pg-border);
+    }
+    .pg-demo-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .pg-demo-item {
+      border: none;
+      background: transparent;
+      color: var(--pg-text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pg-demo-item:hover {
+      background: var(--pg-surface-hover);
+      color: var(--pg-text);
+    }
+    .pg-demo-item-active {
+      background: var(--pg-primary-soft);
+      color: var(--pg-primary);
+      font-weight: 600;
+    }
+
+    /* Split Workspace (Editor + Console) */
+    .pg-panes {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 12px;
+    }
+    .pg-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--pg-border);
+      background: var(--pg-surface);
+    }
+    .pg-pane-console {
+      background: var(--pg-console-bg);
+      border-color: rgba(15, 23, 42, 0.22);
+    }
+    .pg-pane-head {
+      height: 36px;
+      flex-shrink: 0;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--pg-border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--pg-text-secondary);
+      background: #fafbfc;
+    }
+    .pg-pane-console .pg-pane-head {
+      background: var(--pg-console-header);
+      border-bottom-color: rgba(255, 255, 255, 0.08);
+      color: var(--pg-console-muted);
+    }
+    .pg-hint {
+      font-size: 11.5px;
+      font-family: var(--pg-mono);
+      color: var(--pg-text-muted);
+      font-weight: 400;
+    }
+    .pg-clear-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--pg-console-text);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .pg-clear-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+    .pg-editor {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 14px 16px;
+      font-family: var(--pg-mono);
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--pg-text);
+      background: var(--pg-surface);
+      tab-size: 2;
+    }
+    .pg-result {
+      flex: 1;
+      margin: 0;
+      padding: 14px 16px 60px;
+      overflow: auto;
+      font-family: var(--pg-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--pg-console-text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 860px) {
+      .pg-nav-links { display: none; }
+      .pg-body {
+        flex-direction: column;
+        padding: 8px;
+        gap: 8px;
+      }
+      .pg-sidebar {
+        width: 100%;
+        flex-direction: row;
+        align-items: center;
+      }
+      .pg-sidebar-title { display: none; }
+      .pg-demo-list {
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 6px 8px;
+        gap: 4px;
+      }
+      .pg-demo-item {
+        padding: 6px 10px;
+        flex-shrink: 0;
+      }
+      .pg-panes {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.15fr 0.85fr;
+        gap: 8px;
+      }
+    }
+  </style>
 </head>
 <body>
-
   <div class="app"></div>
   <script defer type="module" src="./script/main.mjs"></script>
-
 </body>
 </html>
