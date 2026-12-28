@@ -52,9 +52,11 @@
         'comp-container $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (reel on-control)
             let
-                store $ :store reel
-                state $ .unwrap-or (:snippet-state store) (schema/SnippetState :content | :snippet :basics)
-                selected-tab $ :snippet state
+                states $ bind-reel-states reel $ fn (cursor next-state)
+                  fn-type $ Fn (List respo.schema/CoordKey) respo.schema/StateValue $ -> schema/Op
+                  schema/Op :states cursor next-state
+                snippet-slot $ use-state (>> states :snippet) Tag :basics
+                selected-tab $ .get snippet-slot
               div
                 {} $ :class-name |pg-shell
                 comp-nav
@@ -74,9 +76,10 @@
                               :inner-text label
                               :on-click $ fn (e d!)
                                 fn-type $ Fn respo.schema/RespoEvent
-                                  Fn schema/Op $ -> Unit
+                                  Fn schema/Op (-> Unit) (:features :io :state)
                                   -> Unit
-                                d! $ schema/Op :select-snippet $ schema/SnippetState :content (:content state) :snippet tab-key
+                                  :features :io :state
+                                .set! snippet-slot tab-key d!
                   div
                     {} $ :class-name |pg-panes
                     div
@@ -193,7 +196,7 @@
           :schema $ quote $ Map Tag String
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.comp.container $ :require
-          respo.core :refer $ defcomp defeffect <> div button textarea span a pre keyed->
+          respo.core :refer $ defcomp defeffect <> div button textarea span a pre keyed-> >>
           reel.comp.reel :refer $ comp-controlled-reel
           app.config :refer $ dev?
           |@mvc-works/codearea :refer $ codearea
@@ -203,6 +206,8 @@
           js-ffi.shared :as shared
           js-ffi.contract :as contract
           |../pkg/calcit_wasm_play :refer $ run_code
+          reel.typed :refer $ bind-reel-states
+          respo.hooks :refer $ use-state
     'app.config $ %{} 'FileEntry
       :defs $ {}
         'Site $ %{} 'CodeEntry
@@ -307,7 +312,10 @@
                               (:some value)
                                 match value
                                   (app.schema/SnippetState state)
-                                    Result :ok $ schema/Store :snippet-state $ Some state
+                                    Result :ok $ schema/Store :states $ update-state-map
+                                      update-state-map ({}) ([] :snippet) (:snippet state)
+                                      [] :content
+                                      :content state
                                   (List _) (Result :err |Invalid-playground-snippet)
                               (:none) (Result :ok schema/store)
                             Result :err |Unsupported-playground-state-tree
@@ -329,7 +337,12 @@
                   read-saved-store "|{} (:states ({} (:cursor ([])) (:data ({} (:content |sample) (:snippet :range)))))"
                   (:ok saved)
                     do
-                      assert= :range $ :snippet $ .unwrap (:snippet-state saved)
+                      assert= :range $ pick-state
+                        >> (:states saved) :snippet
+                        , Tag :basics
+                      assert= |sample $ pick-state
+                        >> (:states saved) :content
+                        , String |
                       assert= (Result :ok saved)
                         read-saved-store $ write-saved-store saved
                   (:err error) (raise error)
@@ -387,28 +400,32 @@
           :code $ quote $ defn write-saved-store (store)
             let
                 empty-cursor $ EdnValue :list $ []
-                states $ match (:snippet-state store)
-                  (:none)
-                    EdnValue :map $ {} $
-                      EdnValue :tag |cursor
-                      , empty-cursor
-                  (:some state)
+                states-map $ :states store
+                has-snippet? $ .some? $ get states-map :snippet
+                has-content? $ .some? $ get states-map :content
+                states $ if (or has-snippet? has-content?)
+                  let
+                      snippet $ pick-state (>> states-map :snippet) Tag :basics
+                      content $ pick-state (>> states-map :content) String |
                     EdnValue :map $ {}
                         EdnValue :tag |cursor
                         , empty-cursor
                       (EdnValue :tag |data)
                         EdnValue :map $ {}
                             EdnValue :tag |content
-                            EdnValue :string $ :content state
+                            EdnValue :string content
                           (EdnValue :tag |snippet)
-                            EdnValue :tag $ to-string $ :snippet state
+                            EdnValue :tag $ to-string snippet
+                  EdnValue :map $ {} $
+                    EdnValue :tag |cursor
+                    , empty-cursor
               edn:format $ EdnValue :map $ {}
                   EdnValue :tag |states
                   , states
           :schema $ quote $ Fn schema/Store (-> String)
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.main $ :require
-          respo.core :refer $ render-with! clear-cache!
+          respo.core :refer $ render-with! clear-cache! >> pick-state
           app.comp.container :refer $ comp-container append-result!
           app.updater :refer $ updater
           app.schema :as schema
@@ -422,10 +439,13 @@
           js-ffi.contract :as contract
           js-ffi.browser :as browser
           respo.ffi.browser :as respo-dom
+          respo.cursor :refer $ update-state-map
     'app.schema $ %{} 'FileEntry
       :defs $ {}
         'Op $ %{} 'CodeEntry
-          :code $ quote $ defenum Op (:select-snippet app.schema/SnippetState) (:hydrate-storage app.schema/Store)
+          :code $ quote $ defenum Op
+            :states (List respo.schema/CoordKey) respo.schema/StateValue
+            :hydrate-storage app.schema/Store
           :schema $ quote EnumDef
         'ResolvedOp $ %{} 'CodeEntry
           :code $ quote $ defunion ResolvedOp Op reel.typed/Control
@@ -438,13 +458,14 @@
           :schema $ quote StructDef
         'Store $ %{} 'CodeEntry
           :code $ quote $ defstruct Store
-            :snippet-state $ Option app.schema/SnippetState
+            :states $ Map respo.schema/CoordKey respo.schema/StateValue
           :schema $ quote StructDef
         'empty-records $ %{} 'CodeEntry
           :code $ quote $ def empty-records ([])
           :schema $ quote $ List (reel.typed/Record Op)
         'store $ %{} 'CodeEntry
-          :code $ quote $ def store (Store :snippet-state None)
+          :code $ quote $ def store
+            Store :states $ {}
           :schema $ quote Store
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.schema
@@ -453,9 +474,29 @@
         %{} 'CodeEntry
           :code $ quote $ defn updater (store op op-id op-time)
             match op
-              (:select-snippet state)
-                struct-with store $ :snippet-state $ Some state
+              (:states cursor new-state)
+                struct-with store $ :states $ update-state-map (:states store) cursor new-state
               (:hydrate-storage data) data
           :schema $ quote $ Fn app.schema/Store app.schema/Op String Number (-> app.schema/Store)
+          :tests $ [] $ %{} 'TestEntry (:name |hooks-state-roundtrip)
+            :code $ quote $ let
+                *reel-ref $ ref $ assert-type (reel.typed/new-reel app.schema/store) (reel.typed/State app.schema/Op app.schema/Store)
+                d! $ fn (op)
+                  fn-type $ Fn app.schema/Op (-> Unit) (:features :io :state)
+                  reset! *reel-ref $ reel.typed/record-op updater @*reel-ref op |op-1 100
+                  , &unit
+                state-op $ fn (cursor next-state)
+                  fn-type $ Fn (List respo.schema/CoordKey) respo.schema/StateValue $ -> app.schema/Op
+                  app.schema/Op :states cursor next-state
+                states0 $ reel.typed/bind-reel-states @*reel-ref state-op
+                slot0 $ respo.hooks/use-state (respo.core/>> states0 :snippet) Tag :basics
+              assert= :basics $ .get slot0
+              .set! slot0 :traits d!
+              let
+                  states1 $ reel.typed/bind-reel-states @*reel-ref state-op
+                  slot1 $ respo.hooks/use-state (respo.core/>> states1 :snippet) Tag :basics
+                assert= :traits $ .get slot1
+            :tags $ #{} :unit
       :ns $ %{} 'NsEntry $ :code
-        quote $ ns app.updater
+        quote $ ns app.updater $ :require
+          respo.cursor :refer $ update-state-map

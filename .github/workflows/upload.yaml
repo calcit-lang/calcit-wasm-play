@@ -47,10 +47,12 @@ jobs:
           yarn --version
 
       - name: Set up Calcit and Caps
-        uses: calcit-lang/setup-calcit@v1.6.1
+        id: setup-calcit
+        uses: calcit-lang/setup-calcit@v1.7.0
         with:
           tools: calcit,caps
           deps-file: deps.cirru
+          caps-version: "0.3.1"
 
       - name: Resolve immutable dependencies
         run: |
@@ -70,12 +72,12 @@ jobs:
       - name: Validate Calcit upgrade
         run: |
           set -euo pipefail
-          test "$(calcit --version)" = "0.80.6"
+          test "$(calcit --version)" = "${{ steps.setup-calcit.outputs.version }}"
           test ! -e compact.cirru
           test ! -e package.cirru
           calcit edit format
           git diff --quiet -- calcit.cirru
-          calcit calcit.cirru --check-only --all-defs
+          calcit calcit.cirru --check-only --all-defs --include-tests
           calcit fix --workflow strict --verify --format json | jq -e '.data.workflow.status == "passed" and .diagnostics == []'
           calcit analyze weak-types --summary-only --format json | jq -e '.data.summary.hits == 0'
           calcit analyze weak-types --only coverage --coverage-level none,partial --summary-only --format json | jq -e '.data.summary.definitions == 0'
