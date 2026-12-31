@@ -48,7 +48,7 @@
                       run-calcit!
                       .prevent-default! $ :event e
                     , &unit
-          :schema $ quote $ Fn Tag (-> respo.schema/Component) (:features :js-ffi)
+          :schema $ quote $ Fn Tag (-> respo.schema/Component) (:features :io :js-ffi :state)
         'comp-container $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (reel on-control)
             let
@@ -110,7 +110,7 @@
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/Store)
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
-            :features :state
+            :features :io :state
         'comp-nav $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-nav ()
             div
@@ -140,7 +140,7 @@
                     :inner-text |Viewer
                   a $ {} (:href |https://github.com/calcit-lang/calcit) (:class-name |pg-link) (:target |_blank) (:inner-text |Calcit)
                   a $ {} (:href |https://github.com/calcit-lang/calcit-wasm-play) (:class-name |pg-link) (:target |_blank) (:inner-text |GitHub)
-          :schema $ quote $ Fn (-> respo.schema/Component)
+          :schema $ quote $ Fn (-> respo.schema/Component) (:features :io :state)
         'effect-codearea $ %{} 'CodeEntry
           :code $ quote $ defeffect effect-codearea (ss) (action el at?)
             when (= action :mount)
