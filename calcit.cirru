@@ -7,32 +7,109 @@
       :modules $ []
       :type-slots $ {} $ :dispatch-op 'app.schema/Op
   :files $ {}
+    'app.bridge $ %{} 'FileEntry
+      :defs $ {}
+        'append-output-line! $ %{} 'CodeEntry (:doc "|Append one line to the #result console output.")
+          :code $ quote $ defn append-output-line! (line)
+            let
+                prev $ read-output-text
+              if (.empty? prev) (set-output-text! line)
+                set-output-text! $ str prev &newline line
+          :schema $ quote $ Fn String (-> Unit) (:features :js-ffi)
+        'boot-wasm! $ %{} 'CodeEntry
+          :doc "|Start loading the embedded Calcit 0.84.1 WASM runtime and report status updates."
+          :code $ quote $ defn boot-wasm! (on-status)
+            (js-cast boot_wasm (Fn (Fn String String (-> Unit) (:features :io :state)) (-> JsValue) (:features :io :js-ffi :state)))
+              , on-status
+            , &unit
+          :schema $ quote $ Fn
+            Fn String String (-> Unit) (:features :io :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'clear-output! $ %{} 'CodeEntry (:doc "|Reset the #result console output.")
+          :code $ quote $ defn clear-output! () (set-output-text! "|;; Output cleared — press Run (⌘↵)")
+          :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
+        'detect-mode $ %{} 'CodeEntry
+          :doc "|Detect whether editor code is a calcit.cirru Snapshot or a Snippet."
+          :code $ quote $ defn detect-mode (code)
+            let
+                f $ js-cast detect_input_mode $ Fn String (-> JsValue) (:features :js-ffi)
+              contract/expect-string |detect_input_mode $ f code
+          :schema $ quote $ Fn String (-> String) (:features :js-ffi)
+        'execute-calcit! $ %{} 'CodeEntry
+          :doc "|Execute Calcit code through the resilient WASM bridge, awaiting runtime readiness."
+          :code $ quote $ defn execute-calcit! (code on-chunk on-finish)
+            (js-cast execute_calcit (Fn String (Fn String (-> Unit) (:features :js-ffi)) (Fn String String String String Number (-> Unit) (:features :io :js-ffi :state)) (-> JsValue) (:features :io :js-ffi :state)))
+              , code on-chunk on-finish
+            , &unit
+          :schema $ quote $ Fn String
+            Fn String (-> Unit) (:features :js-ffi)
+            Fn String String String String Number (-> Unit) (:features :io :js-ffi :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'read-editor-code $ %{} 'CodeEntry (:doc "|Read current text from the #code textarea.")
+          :code $ quote $ defn read-editor-code ()
+            match (browser/query-selector |#code)
+              (:some el) (browser/element-value el)
+              (:none) |
+          :schema $ quote $ Fn (-> String) (:features :js-ffi)
+        'read-output-text $ %{} 'CodeEntry
+          :doc "|Read current console output from the #result element."
+          :code $ quote $ defn read-output-text ()
+            match (browser/query-selector |#result)
+              (:some el) (browser/element-inner-text el)
+              (:none) |
+          :schema $ quote $ Fn (-> String) (:features :js-ffi)
+        'run-editor-code! $ %{} 'CodeEntry
+          :doc "|Run the current #code editor contents in Calcit 0.84.1 WASM and render output to #result."
+          :code $ quote $ defn run-editor-code! (on-mode)
+            let
+                code $ read-editor-code
+              set-output-text! |
+              execute-calcit! code append-output-line! $ fn (status mode _transcript return-val duration-ms) (on-mode mode)
+                append-output-line! $ str &newline return-val &newline &newline "|; " mode "| · " status "| · " duration-ms |ms
+          :schema $ quote $ Fn
+            Fn String (-> Unit) (:features :io :state)
+            -> Unit
+            :features :io :js-ffi :state
+        'set-output-text! $ %{} 'CodeEntry (:doc "|Replace console output in the #result element.")
+          :code $ quote $ defn set-output-text! (text)
+            match (browser/query-selector |#result)
+              (:some el) (browser/element-set-inner-text! el text)
+              (:none) &unit
+          :schema $ quote $ Fn String (-> Unit) (:features :js-ffi)
+        'wasm-status $ %{} 'CodeEntry
+          :doc "|Return current WASM runtime status: loading, ready, or error."
+          :code $ quote $ defn wasm-status ()
+            let
+                f $ js-cast get_wasm_status $ Fn (-> JsValue) (:features :js-ffi)
+              contract/expect-string |get_wasm_status $ f
+          :schema $ quote $ Fn (-> String) (:features :js-ffi)
+        'write-editor-code! $ %{} 'CodeEntry (:doc "|Write source code into the #code textarea.")
+          :code $ quote $ defn write-editor-code! (code)
+            match (browser/query-selector |#code)
+              (:some el) (browser/element-set-value! el code)
+              (:none) &unit
+          :schema $ quote $ Fn String (-> Unit) (:features :js-ffi)
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.bridge $ :require
+          |../script/wasm-bridge.mjs :refer $ boot_wasm get_wasm_status detect_input_mode execute_calcit
+          js-ffi.browser :as browser
+          js-ffi.contract :as contract
     'app.comp.container $ %{} 'FileEntry
       :defs $ {}
-        'append-result! $ %{} 'CodeEntry
-          :code $ quote $ defn append-result! (content)
-            let
-                element $ .unwrap $ browser/query-selector |#result
-                previous $ contract/expect-string |result.innerText $ js/Reflect.get element |innerText
-              js/Reflect.set element |innerText $ str previous &newline content
-            , &unit
-          :schema $ quote $ Fn String (-> Unit) (:features :js-ffi)
-        'clear-result! $ %{} 'CodeEntry
-          :code $ quote $ defn clear-result! ()
-            let
-                result-el $ .unwrap $ browser/query-selector |#result
-                _v $ js/Reflect.set result-el |innerText "|;; Output cleared — press Run (⌘↵)"
-              , &unit
-          :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
         'comp-codearea $ %{} 'CodeEntry
-          :code $ quote $ defcomp comp-codearea (s)
-            [] (effect-codearea s)
+          :doc "|Code editor textarea with Cmd/Ctrl+Enter execution and live Snippet/Snapshot mode detection."
+          :code $ quote $ defcomp comp-codearea (selected-tab editor-rev code-text current-mode on-run! on-mode!)
+            [] (effect-codearea selected-tab editor-rev code-text)
               textarea $ {} (:class-name |pg-editor) (:spellcheck false) (:inner-text "|;; loading...") (:id |code)
-                :on-keydown $ fn (e d!)
-                  fn-type $ Fn respo.schema/RespoEvent
-                    Fn schema/Op $ -> Unit
-                    -> Unit
-                    :features :js-ffi
+                :on-input $ fn (_e _d!)
+                  let
+                      val $ bridge/read-editor-code
+                      detected $ bridge/detect-mode val
+                    when (not= detected current-mode) (on-mode! detected)
+                    , &unit
+                :on-keydown $ fn (e _d!)
                   let
                       keycode $ .unwrap-or
                         js-nullish->option $ :keycode e
@@ -45,167 +122,205 @@
                         , false
                     when
                       and (= 13 keycode) (or meta? ctrl?)
-                      run-calcit!
+                      on-run!
                       .prevent-default! $ :event e
                     , &unit
-          :schema $ quote $ Fn Tag (-> respo.schema/Component) (:features :io :js-ffi :state)
+          :schema $ quote $ Fn Tag Number String String
+            Fn (-> Unit) (:features :io :js-ffi :state)
+            Fn String (-> Unit) (:features :io :state)
+            -> respo.schema/Component
+            :features :io :js-ffi :state
         'comp-container $ %{} 'CodeEntry
-          :code $ quote $ defcomp comp-container (reel on-control)
+          :doc "|Main 3-pane Calcit Playground container with grouped examples, live mode/WASM badges, and 6 WebMCP tools."
+          :code $ quote $ defcomp comp-container (reel on-control dispatch-op! wasm-status wasm-error)
             let
-                states $ bind-reel-states reel $ fn (cursor next-state)
-                  fn-type $ Fn (List respo.schema/CoordKey) respo.schema/StateValue $ -> schema/Op
-                  schema/Op :states cursor next-state
+                states $ bind-reel-states reel $ the
+                  Fn (List respo.schema/CoordKey) respo.schema/StateValue $ -> schema/Op
+                  fn (cursor next-state) (schema/Op :states cursor next-state)
                 snippet-slot $ use-state (>> states :snippet) Tag :basics
+                mode-slot $ use-state (>> states :mode) String |
+                code-slot $ use-state (>> states :editor-code) String |
+                code-rev-slot $ use-state (>> states :editor-rev) Number 0
+                output-slot $ use-state (>> states :output) String |
+                clear-rev-slot $ use-state (>> states :clear-rev) Number 0
                 selected-tab $ .get snippet-slot
+                raw-code $ .get code-slot
+                effective-code $ if (.empty? raw-code) (examples/example-code selected-tab) raw-code
+                raw-mode $ .get mode-slot
+                effective-mode $ if (.empty? raw-mode) (examples/example-mode selected-tab) raw-mode
+                editor-rev $ .get code-rev-slot
+                clear-rev $ .get clear-rev-slot
+                last-output $ .get output-slot
+                on-set-mode! $ the
+                  Fn String (-> Unit) (:features :io :state)
+                  fn (next-mode) (.set! mode-slot next-mode dispatch-op!)
+                on-select-example! $ the
+                  Fn Tag String String (-> Unit) (:features :io :state)
+                  fn (next-key next-code next-mode) (.set! snippet-slot next-key dispatch-op!) (.set! code-slot next-code dispatch-op!) (.set! mode-slot next-mode dispatch-op!)
+                    .set! code-rev-slot (+ editor-rev 1) dispatch-op!
+                on-set-code! $ the
+                  Fn String String (-> Unit) (:features :io :state)
+                  fn (next-code next-mode) (.set! code-slot next-code dispatch-op!) (.set! mode-slot next-mode dispatch-op!)
+                    .set! code-rev-slot (+ editor-rev 1) dispatch-op!
+                on-clear-output! $ the
+                  Fn (-> Unit) (:features :io :state)
+                  fn () (.set! output-slot | dispatch-op!)
+                    .set! clear-rev-slot (+ clear-rev 1) dispatch-op!
+                on-after-run! $ the
+                  Fn String String String (-> Unit) (:features :io :state)
+                  fn (ran-code ran-mode ran-output) (.set! code-slot ran-code dispatch-op!) (.set! mode-slot ran-mode dispatch-op!) (.set! output-slot ran-output dispatch-op!)
+                on-run! $ the
+                  Fn (-> Unit) (:features :io :js-ffi :state)
+                  fn () $ bridge/run-editor-code! on-set-mode!
+                mcp-state $ webmcp/PlaygroundState :selected-key selected-tab :mode effective-mode :wasm-status wasm-status :code effective-code :output last-output
+                sync-hook $ use-webmcp-tools |playground-sync-tools $ webmcp/build-sync-tools mcp-state on-select-example! on-set-code! on-clear-output!
+                async-hook $ use-webmcp-async-tool |playground-run-tool $ webmcp/build-run-tool on-after-run!
+                mode-pill-class $ if (= effective-mode |snapshot) "|pg-mode-pill pg-mode-pill-snapshot" |pg-mode-pill
+                mode-pill-text $ if (= effective-mode |snapshot) "|Mode: Snapshot (calcit.cirru)" "|Mode: Snippet"
               div
                 {} $ :class-name |pg-shell
-                comp-nav
+                .ui sync-hook
+                .ui async-hook
+                comp-nav wasm-status wasm-error on-run!
                 div
                   {} $ :class-name |pg-body
                   div
                     {} $ :class-name |pg-sidebar
-                    div $ {} (:class-name |pg-sidebar-title) (:inner-text |Examples)
+                    div $ {} (:class-name |pg-sidebar-title) (:inner-text "|Snippets (10)")
                     keyed->
                       {} $ :class-name |pg-demo-list
-                      .map snippet-tabs $ fn (info)
-                        match info $
-                          :tab tab-key label
-                          respo.core/keyed-element (str tab-key)
-                            button $ {}
-                              :class-name $ if (= tab-key selected-tab) "|pg-demo-item pg-demo-item-active" |pg-demo-item
-                              :inner-text label
-                              :on-click $ fn (e d!)
-                                fn-type $ Fn respo.schema/RespoEvent
-                                  Fn schema/Op (-> Unit) (:features :io :state)
-                                  -> Unit
-                                  :features :io :state
-                                .set! snippet-slot tab-key d!
+                      .map examples/snippet-examples $ fn (item) (render-example-button item selected-tab on-select-example!)
+                    div $ {} (:class-name "|pg-sidebar-title pg-sidebar-title-section") (:inner-text "|Snapshots (calcit.cirru)")
+                    keyed->
+                      {} $ :class-name "|pg-demo-list pg-demo-list-snapshots"
+                      .map examples/snapshot-examples $ fn (item) (render-example-button item selected-tab on-select-example!)
                   div
                     {} $ :class-name |pg-panes
                     div
                       {} $ :class-name |pg-pane
                       div
                         {} $ :class-name |pg-pane-head
-                        span $ {} $ :inner-text |Editor
+                        div
+                          {} $ :class-name |pg-pane-head-left
+                          span $ {} $ :inner-text |Editor
+                          span $ {} (:class-name mode-pill-class) (:inner-text mode-pill-text)
                         span $ {} (:class-name |pg-hint) (:inner-text "|⌘↵ / Ctrl↵ to run")
-                      comp-codearea selected-tab
-                    div
-                      {} $ :class-name "|pg-pane pg-pane-console"
-                      div
-                        {} $ :class-name |pg-pane-head
-                        span $ {} $ :inner-text |Output
-                        button $ {} (:class-name |pg-clear-btn) (:inner-text |Clear)
-                          :on-click $ fn (e d!)
-                            fn-type $ Fn respo.schema/RespoEvent
-                              Fn schema/Op $ -> Unit
-                              -> Unit
-                              :features :js-ffi
-                            clear-result!
-                      pre
-                        {} (:class-name |pg-result) (:id |result)
-                        <> "|;; Press Run (⌘↵ / Ctrl↵) to execute in Calcit 0.80.6 WASM"
+                      comp-codearea selected-tab editor-rev effective-code effective-mode on-run! on-set-mode!
+                    comp-output-pane clear-rev
                 if dev?
                   Some $ comp-controlled-reel reel ({}) on-control
                   , None
           :schema $ quote $ Fn (reel.typed/State schema/Op schema/Store)
             Fn reel.typed/Control (-> Unit) (:features :io :state)
+            Fn schema/Op (-> Unit) (:features :io :state)
+            , String String (-> respo.schema/Component) (:features :io :js-ffi :state)
+        'comp-nav $ %{} 'CodeEntry
+          :doc "|Top navigation bar with live WASM 0.84.1 status, WebMCP pill, Run action, and external links."
+          :code $ quote $ defcomp comp-nav (wasm-status wasm-error on-run!)
+            let
+                status-class $ cond
+                    = wasm-status |ready
+                    , "|pg-badge pg-badge-ready"
+                  (= wasm-status |error) "|pg-badge pg-badge-error"
+                  true "|pg-badge pg-badge-loading"
+                status-label $ cond
+                    = wasm-status |ready
+                    , "|WASM v0.84.1"
+                  (= wasm-status |error) "|WASM Error"
+                  true |Loading...
+              div
+                {} $ :class-name |pg-header
+                div
+                  {} $ :class-name |pg-brand
+                  a
+                    {} (:href |https://calcit-lang.org) (:class-name |pg-logo-link) (:target |_blank) (:rel "|noopener noreferrer")
+                    span $ {} $ :class-name |pg-logo-dot
+                    span $ {} $ :inner-text "|Calcit Playground"
+                  span $ {} (:class-name status-class) (:inner-text status-label) (:title wasm-error)
+                  span $ {} (:class-name "|pg-badge pg-badge-mcp") (:inner-text "|WebMCP · 6 tools")
+                div
+                  {} $ :class-name |pg-actions
+                  button $ {} (:class-name "|pg-btn pg-btn-run") (:inner-text "|▶ Run")
+                    :on-click $ fn (_e _d!) (on-run!)
+                  div
+                    {} $ :class-name |pg-nav-links
+                    a $ {}
+                      :href |https://viewer.calcit-lang.org/?repo=calcit-lang/calcit-wasm-play
+                      :class-name |pg-link
+                      :target |_blank
+                      :rel "|noopener noreferrer"
+                      :inner-text |Viewer
+                    a $ {} (:href |https://github.com/calcit-lang/calcit) (:class-name |pg-link) (:target |_blank) (:rel "|noopener noreferrer") (:inner-text |Calcit)
+                    a $ {} (:href |https://github.com/calcit-lang/calcit-wasm-play) (:class-name |pg-link) (:target |_blank) (:rel "|noopener noreferrer") (:inner-text |GitHub)
+          :schema $ quote $ Fn String String
+            Fn (-> Unit) (:features :io :js-ffi :state)
             -> respo.schema/Component
             :features :io :state
-        'comp-nav $ %{} 'CodeEntry
-          :code $ quote $ defcomp comp-nav ()
-            div
-              {} $ :class-name |pg-header
+        'comp-output-pane $ %{} 'CodeEntry
+          :doc "|Console output pane with Clear button and reactive clear effect."
+          :code $ quote $ defcomp comp-output-pane (clear-rev)
+            [] (effect-output-clear clear-rev)
               div
-                {} $ :class-name |pg-brand
-                a
-                  {} (:href |https://calcit-lang.org) (:class-name |pg-logo-link) (:target |_blank)
-                  span $ {} $ :class-name |pg-logo-dot
-                  span $ {} $ :inner-text "|Calcit Playground"
-                span $ {} (:class-name |pg-badge) (:inner-text "|WASM v0.80.6")
-              div
-                {} $ :class-name |pg-actions
-                button $ {} (:class-name "|pg-btn pg-btn-run") (:inner-text "|▶ Run")
-                  :on-click $ fn (e d!)
-                    fn-type $ Fn respo.schema/RespoEvent
-                      Fn schema/Op $ -> Unit
-                      -> Unit
-                      :features :js-ffi
-                    run-calcit!
+                {} $ :class-name "|pg-pane pg-pane-console"
                 div
-                  {} $ :class-name |pg-nav-links
-                  a $ {}
-                    :href |https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/calcit-wasm-play
-                    :class-name |pg-link
-                    :target |_blank
-                    :inner-text |Viewer
-                  a $ {} (:href |https://github.com/calcit-lang/calcit) (:class-name |pg-link) (:target |_blank) (:inner-text |Calcit)
-                  a $ {} (:href |https://github.com/calcit-lang/calcit-wasm-play) (:class-name |pg-link) (:target |_blank) (:inner-text |GitHub)
-          :schema $ quote $ Fn (-> respo.schema/Component) (:features :io :state)
+                  {} $ :class-name |pg-pane-head
+                  span $ {} $ :inner-text |Output
+                  button $ {} (:class-name |pg-clear-btn) (:inner-text |Clear)
+                    :on-click $ fn (_e _d!) (bridge/clear-output!)
+                pre
+                  {} (:class-name |pg-result) (:id |result)
+                  <> "|;; Press Run (⌘↵ / Ctrl↵) to execute in Calcit 0.84.1 WASM"
+          :schema $ quote $ Fn Number (-> respo.schema/Component) (:features :io :js-ffi :state)
         'effect-codearea $ %{} 'CodeEntry
-          :code $ quote $ defeffect effect-codearea (ss) (action el at?)
+          :doc "|Synchronize textarea value and initialize codearea editor behavior on mount or revision change."
+          :code $ quote $ defeffect effect-codearea (selected-tab editor-rev code-text) (action el _at?)
             when (= action :mount)
-              browser/element-set-value! (browser/element-host el)
-                .unwrap-or
-                  get snippets $ decode-map-as ss 'Tag
-                  , initial-code-sample
+              browser/element-set-value! (browser/element-host el) code-text
               browser/set-timeout!
-                fn ()
-                  (js-cast codearea (Fn respo.dom/DomElement (-> JsValue) (:features :js-ffi)))
-                    , el
+                fn () $ let
+                    init-codearea $ js-cast codearea $ Fn respo.dom/DomElement (-> JsValue) (:features :js-ffi)
+                  init-codearea el
                   , &unit
                 , 0
             when (= action :update)
-              browser/element-set-value! (browser/element-host el)
-                .unwrap-or
-                  get snippets $ decode-map-as ss 'Tag
-                  , initial-code-sample
-          :schema $ quote $ Fn Tag (-> respo.schema/Effect) (:features :js-ffi)
-        'initial-code-sample $ %{} 'CodeEntry
-          :code $ quote $ def initial-code-sample "|defn fact (acc n)\n  fn-type $ Fn Number Number (-> Number)\n  if (<= n 1) acc\n    recur (* acc n) (dec n)\n\nprintln \"|Hello, Calcit 0.80.6 in WebAssembly!\"\nprintln \"|10! =\" (fact 1 10)\nprintln \"|Squares:\" $ .map (range 1 8) $ fn (x) (* x x)\n"
-          :schema $ quote String
-        'run-calcit! $ %{} 'CodeEntry
-          :code $ quote $ defn run-calcit! ()
+              browser/element-set-value! (browser/element-host el) code-text
+          :schema $ quote $ Fn Tag Number String (-> respo.schema/Effect) (:features :js-ffi)
+        'effect-output-clear $ %{} 'CodeEntry
+          :doc "|Clear the #result console when clear-rev increments via WebMCP or Clear button."
+          :code $ quote $ defeffect effect-output-clear (clear-rev) (action _el _at?)
+            when (= action :update) (bridge/clear-output!)
+          :schema $ quote $ Fn Number (-> respo.schema/Effect) (:features :js-ffi)
+        'render-example-button $ %{} 'CodeEntry (:doc "|Render one sidebar example button.")
+          :code $ quote $ defn render-example-button (item selected-tab on-select!)
             let
-                code-el $ .unwrap $ browser/query-selector |#code
-                result-el $ .unwrap $ browser/query-selector |#result
-                code $ browser/element-value code-el
-                _v $ js/Reflect.set result-el |innerText |
-                start $ shared/performance-now
-                result $ contract/expect-string |run-code $
-                  js-cast run_code $ Fn String (-> JsValue) (:features :js-ffi)
-                  , code
-                cost $ - (shared/performance-now) start
-              append-result! $ str &newline result &newline &newline cost |ms
-          :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
-        'snippet-tabs $ %{} 'CodeEntry
-          :code $ quote $ def snippet-tabs
-            [] (TabRoute :tab :basics "|Quick Start") (TabRoute :tab :literals |Literals) (TabRoute :tab :pipelines |Pipelines) (TabRoute :tab :structs |Structs) (TabRoute :tab :enums "|Enums & Match") (TabRoute :tab :traits |Traits) (TabRoute :tab :result "|Option & Result") (TabRoute :tab :json "|JSON & EDN") (TabRoute :tab :macros "|Macros & AST") (TabRoute :tab :algorithms |Algorithms)
-          :schema $ quote $ List (TabRoute Tag)
-        'snippets $ %{} 'CodeEntry
-          :code $ quote $ def snippets
-            {} (:basics initial-code-sample)
-              :literals "|println \"|Numbers:\" 42 3.14 -7\nprintln \"|Booleans:\" true false\nprintln \"|Strings & Tags:\" \"|hello calcit\" :ok :in-progress\nprintln \"|List:\" $ [] 1 2 3 4\nprintln \"|Map:\" $ {} (:lang |Calcit) (:target :wasm) (:typed? true)\nprintln \"|Set:\" $ #{} :native :js :wasm\n"
-              :pipelines "|let\n    sum-even-squares $ -> (range 1 11)\n      .filter $ fn (x) (= 0 (.rem x 2))\n      .map $ fn (x) (* x x)\n      .foldl 0 &+\n  println \"|Sum of even squares (1..10):\" sum-even-squares\n\nprintln \"|Slice 3..7:\" $ .slice (range 10) 3 (Some 7)\n\nlet\n    doubled $ -> ({} (:a 1) (:b 20) (:c 300))\n      filter-map-kv $ fn (k v)\n        if (> v 10)\n          MapEntryDecision :keep k (* v 2)\n          MapEntryDecision :drop\n  println \"|Filtered map:\" doubled\n"
-              :structs "|defstruct Point\n  :x Number\n  :y Number\n\ndefn dist-sq (p)\n  fn-type $ Fn Point (-> Number)\n  + (* (:x p) (:x p)) (* (:y p) (:y p))\n\nlet\n    p1 $ Point :x 3 :y 4\n    p2 $ .assoc p1 :x 6\n  println \"|p1:\" p1 \"|dist^2:\" (dist-sq p1)\n  println \"|p2:\" p2 \"|dist^2:\" (dist-sq p2)\n"
-              :enums "|defenum Shape\n  :circle Number\n  :rect Number Number\n\ndefn area (s)\n  fn-type $ Fn Shape (-> Number)\n  match s\n    (:circle r) (* 3.14159 (* r r))\n    (:rect w h) (* w h)\n\nlet\n    shapes $ [] (Shape :circle 5) (Shape :rect 4 6)\n  .each shapes $ fn (s)\n    println s \"|=> area =\" (area s)\n"
-              :traits "|deftrait Describable\n  .describe $ Fn Self (-> String)\n\ndefstruct User\n  :name String\n  :role Tag\n  :impls Describable\n\ndefimpl User Describable\n  .describe $ fn (self)\n    str (:name self) \"| (\" (:role self) \"|)\"\n\nlet\n    u $ User :name |Ada :role :admin\n  println \"|Describe:\" (.describe u)\n"
-              :result "|defn safe-div (a b)\n  fn-type $ Fn Number Number (-> (Result Number String))\n  if (= b 0)\n    Result :err \"|division by zero\"\n    Result :ok (/ a b)\n\ndefn compute (x y z)\n  fn-type $ Fn Number Number Number (-> (Result Number String))\n  let?\n      r1 $ safe-div x y\n      r2 $ safe-div r1 z\n    Result :ok (+ r2 1)\n\nprintln \"|100 / 5 / 2 + 1 =\" (compute 100 5 2)\nprintln \"|100 / 0 / 2 + 1 =\" (compute 100 0 2)\nprintln \"|let-some?:\" $ let-some?\n    a (Some 10)\n    b (Some 32)\n  Some (+ a b)\n"
-              :json "|let\n    raw \"|{\\\"project\\\":\\\"Calcit\\\",\\\"targets\\\":[\\\"native\\\",\\\"js\\\",\\\"wasi\\\"],\\\"fast\\\":true}\"\n    parsed $ json:parse raw\n  println \"|Parsed JsonValue:\" parsed\n\nlet\n    doc $ JsonValue :object $ {}\n      |greeting $ JsonValue :string \"|Hello from WASM\"\n      |items $ JsonValue :array $ [] (JsonValue :number 1) (JsonValue :number 2)\n  println \"|Encoded JSON:\" (.to-json doc)\n\nprintln \"|Cirru EDN:\" $ format-cirru-edn ({} (:ok true) (:nums ([] 1 2 3)))\n"
-              :macros "|println \"|1) Expand threading macro ->:\"\nprintln $ macroexpand $ quote\n  -> x (inc) (* 2) (str \"|val=\")\n\nprintln \"|2) Expand when macro:\"\nprintln $ macroexpand $ quote\n  when (> n 0) (println n)\n\nlet\n    op $ quote +\n    args $ [] (quote 10) (quote 20) (quote 12)\n  println \"|3) Quasiquote AST:\" $ quasiquote (~op ~@args)\n"
-              :algorithms "|defn fib (n a b)\n  fn-type $ Fn Number Number Number (-> Number)\n  if (<= n 0) a\n    recur (dec n) b (+ a b)\n\ndefn qsort (xs)\n  fn-type $ Fn (List Number) (-> (List Number))\n  if (<= (.len xs) 1) xs\n    let\n        pivot $ .unwrap (.first xs)\n        rest-xs $ .slice xs 1 None\n        smaller $ .filter rest-xs $ fn (x) (< x pivot)\n        larger $ .filter rest-xs $ fn (x) (>= x pivot)\n      concat (qsort smaller) ([] pivot) (qsort larger)\n\nprintln \"|fib(30) =\" (fib 30 0 1)\nprintln \"|qsort:\" $ qsort ([] 38 27 43 3 9 82 10 1)\n"
-          :schema $ quote $ Map Tag String
+                item-key $ :key item
+                active? $ = item-key selected-tab
+              respo.core/keyed-element (to-string item-key)
+                button $ {}
+                  :class-name $ if active? "|pg-demo-item pg-demo-item-active" |pg-demo-item
+                  :inner-text $ :label item
+                  :title $ :summary item
+                  :on-click $ fn (_e _d!)
+                    on-select! item-key (:code item)
+                      if
+                        = (:category item) :snapshot
+                        , |snapshot |snippet
+          :schema $ quote $ Fn examples/ExampleItem Tag
+            Fn Tag String String (-> Unit) (:features :io :state)
+            -> respo.schema/ChildPair
+            :features :io
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.comp.container $ :require
           respo.core :refer $ defcomp defeffect <> div button textarea span a pre keyed-> >>
           reel.comp.reel :refer $ comp-controlled-reel
           app.config :refer $ dev?
           |@mvc-works/codearea :refer $ codearea
-          respo-ui.schema :refer $ TabRoute
           app.schema :as schema
+          app.examples :as examples
+          app.bridge :as bridge
+          app.webmcp :as webmcp
+          respo-webmcp.core :refer $ use-webmcp-tools use-webmcp-async-tool
           js-ffi.browser :as browser
-          js-ffi.shared :as shared
-          js-ffi.contract :as contract
-          |../pkg/calcit_wasm_play :refer $ run_code
           reel.typed :refer $ bind-reel-states
           respo.hooks :refer $ use-state
     'app.config $ %{} 'FileEntry
@@ -223,13 +338,82 @@
           :schema $ quote Site
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.config
+    'app.examples $ %{} 'FileEntry
+      :defs $ {}
+        'ExampleItem $ %{} 'CodeEntry
+          :doc "|Metadata and source code for one built-in Calcit Playground example."
+          :code $ quote $ defstruct ExampleItem (:key Tag) (:label String) (:category Tag) (:summary String) (:code String)
+          :schema $ quote StructDef
+        'default-example $ %{} 'CodeEntry (:doc "|Fallback default example (:basics).")
+          :code $ quote $ def default-example
+            .unwrap-or (first examples)
+              ExampleItem :key :basics :label |Basics :category :snippet :summary |Basics :code "|println |hello"
+          :schema $ quote ExampleItem
+        'example-code $ %{} 'CodeEntry
+          :doc "|Resolve source code for a given example key, falling back to :basics."
+          :code $ quote $ defn example-code (key)
+            :code $ .unwrap-or (find-example key) default-example
+          :schema $ quote $ Fn Tag (-> String)
+        'example-mode $ %{} 'CodeEntry
+          :doc "|Return snapshot or snippet for a given example key."
+          :code $ quote $ defn example-mode (key)
+            let
+                item $ .unwrap-or (find-example key) default-example
+              if
+                = (:category item) :snapshot
+                , |snapshot |snippet
+          :schema $ quote $ Fn Tag (-> String)
+        'examples $ %{} 'CodeEntry
+          :doc "|Curated Calcit 0.84.1 examples: 10 snippets and 4 canonical calcit.cirru Snapshots."
+          :code $ quote $ def examples
+            []
+              ExampleItem :key :basics :label |Basics :category :snippet :summary "|Bindings, typed closures with the, cond control flow, and console output" :code "|; \"Calcit 0.84.1 Basics: bindings, typed closures & control flow\"\ndef classify $ the (Fn Number (-> String))\n  fn (n)\n    cond\n      (< n 0) \"|negative\"\n      (= n 0) \"|zero\"\n      (> n 10) \"|large\"\n      true \"|small\"\n\nlet\n    nums $ [] -3 0 7 42\n    labels $ .map nums classify\n  println \"|Classified:\" labels\n  str \"|count=\" (count labels) \"|, last=\" (.unwrap-or (last labels) |none)\n"
+              ExampleItem :key :literals :label "|Literals & Data" :category :snippet :summary "|Immutable Lists, Maps, Sets, Tags, and persistent updates" :code "|; \"Immutable Collections: List, Map, Set & Tags\"\nlet\n    xs $ [] 10 20 30\n    ys $ conj xs 40\n    profile $ {}\n      :name |Ada\n      :role |maintainer\n    updated $ assoc profile :role |core-maintainer\n    tags $ #{} :wasm :typed :cirru\n  println \"|List:\" ys \"|Set has :wasm?\" (contains? tags :wasm)\n  println \"|Updated profile:\" updated\n  .unwrap-or (get updated :role) |none\n"
+              ExampleItem :key :pipelines :label "|Pipelines & Paths" :category :snippet :summary "|Threading ->, Foldable .foldl/.filter/.map, assoc-path & update-path" :code "|; \"Threading ->, Foldable & Nested Path Updates\"\ndefstruct UserInfo\n  :name String\n  :visits Number\n\ndefstruct Flags\n  :beta Bool\n\ndefstruct AppState\n  :user UserInfo\n  :flags Flags\n\nlet\n    nums $ range 1 11\n    even-squares $ -> nums\n      .filter $ fn (n) (= 0 (.rem n 2))\n      .map $ fn (n) (* n n)\n    total $ .foldl even-squares 0 $ fn (acc x) (+ acc x)\n    state $ AppState :user (UserInfo :name |Ada :visits 1) :flags (Flags :beta false)\n    next-state $ -> state\n      assoc-path (:flags :beta) true\n      update-path (:user :visits) $ fn (n) (+ n 1)\n  println \"|Even squares:\" even-squares \"|sum:\" total\n  println \"|Next state:\" next-state\n  , total\n"
+              ExampleItem :key :structs :label "|Structs & Fields" :category :snippet :summary "|Nominal defstruct definitions, field access, and immutable assoc updates" :code "|; \"Nominal Structs & Immutable Updates\"\ndefstruct Point\n  :x Number\n  :y Number\n\ndef translate $ the (Fn Point Number Number (-> Point))\n  fn (p dx dy)\n    -> p\n      assoc :x (+ (:x p) dx)\n      assoc :y (+ (:y p) dy)\n\ndef dist-sq $ the (Fn Point (-> Number))\n  fn (p)\n    + (* (:x p) (:x p)) (* (:y p) (:y p))\n\nlet\n    p0 $ Point :x 1 :y 2\n    p1 $ translate p0 2 2\n  println \"|Moved:\" p0 \"|->\" p1\n  dist-sq p1\n"
+              ExampleItem :key :enums :label "|Enums & Match" :category :snippet :summary "|Algebraic defenum variants and exhaustive pattern matching" :code "|; \"Algebraic Enums & Exhaustive Pattern Matching\"\ndefenum Shape\n  :circle Number\n  :rect Number Number\n  :triangle Number Number\n\ndef area $ the (Fn Shape (-> Number))\n  fn (s)\n    match s\n      (:circle r) (* 3.14159 r r)\n      (:rect w h) (* w h)\n      (:triangle b h) (* 0.5 b h)\n\nlet\n    shapes $ []\n      Shape :circle 2\n      Shape :rect 4 6\n      Shape :triangle 10 5\n    areas $ .map shapes area\n  println \"|Areas:\" areas\n  .foldl areas 0 $ fn (acc a) (+ acc a)\n"
+              ExampleItem :key :traits :label "|Traits & Dyn" :category :snippet :summary "|deftrait, defimpl, and heterogeneous dispatch via dyn:box" :code "|; \"Traits, Implementations & Dynamic Dispatch (dyn:box)\"\ndeftrait Describable\n  .describe $ Fn Self (-> String)\n\ndefstruct User\n  :name String\n  :impls Describable\n\ndefimpl User Describable\n  .describe $ fn (self)\n    str \"|User(\" (:name self) \"|)\"\n\ndefstruct Bot\n  :id Number\n  :impls Describable\n\ndefimpl Bot Describable\n  .describe $ fn (self)\n    str \"|Bot#\" (:id self)\n\nlet\n    items $ []\n      dyn:box (User :name |Ada) Describable\n      dyn:box (Bot :id 42) Describable\n    lines $ .map items $ fn (item) (.describe item)\n  println \"|Described:\" lines\n  .join-string lines \"|, \"\n"
+              ExampleItem :key :result :label "|Result & Option" :category :snippet :summary "|Error propagation with let? and optional chaining with let-some?" :code "|; \"Result Propagation (let?) & Optional Chaining (let-some?)\"\ndef safe-div $ the (Fn Number Number (-> (Result Number String)))\n  fn (a b)\n    if (= b 0)\n      Result :err \"|division by zero\"\n      Result :ok (/ a b)\n\ndef compute $ the (Fn Number Number Number (-> (Result Number String)))\n  fn (a b c)\n    let?\n        x $ safe-div a b\n        y $ safe-div x c\n      Result :ok (+ y 10)\n\nlet\n    ok-res $ compute 100 5 2\n    err-res $ compute 100 0 2\n    opt-res $ let-some?\n        a $ Option :some 20\n        b $ Option :some 22\n      Option :some (+ a b)\n  println \"|ok-res:\" ok-res \"|err-res:\" err-res\n  println \"|opt-res:\" (.unwrap-or opt-res 0)\n  , ok-res\n"
+              ExampleItem :key :json :label "|JSON & EDN" :category :snippet :summary "|Typed JsonValue encoding and try-parse-cirru-edn-as struct decoding" :code "|; \"Typed JsonValue & Cirru EDN Decoding\"\ndefstruct Config\n  :host String\n  :port Number\n\nlet\n    payload $ JsonValue :object $ {}\n      |lang (JsonValue :string |Calcit)\n      |version (JsonValue :string |0.84.1)\n      |wasm (JsonValue :bool true)\n    encoded $ .to-json payload\n    cfg $ try-parse-cirru-edn-as \"|{} (:host |localhost) (:port 8080)\" Config\n  println \"|JSON:\" encoded\n  println \"|Parsed Config:\" cfg\n  , encoded\n"
+              ExampleItem :key :macros :label "|Macros & Quote" :category :snippet :summary "|Compile-time quasiquote (~ / ~@) and macroexpand inspection" :code "|; \"Compile-Time Macros, Quasiquote (~ / ~@) & macroexpand\"\nlet\n    x 42\n    items $ [] 1 2 3\n    ast $ quasiquote $ + ~x ~@items\n    expanded-thread $ macroexpand $ quote $ -> 10 (+ 5) (* 2)\n    expanded-when $ macroexpand $ quote $ when true (println |hi)\n  println \"|Quasiquote AST:\" ast\n  println \"|macroexpand ->:\" expanded-thread\n  println \"|macroexpand when:\" expanded-when\n  -> 10 (+ 5) (* 2)\n"
+              ExampleItem :key :algorithms :label |Algorithms :category :snippet :summary "|Quicksort and Sieve of Eratosthenes in pure Calcit" :code "|; \"Quicksort & Sieve of Eratosthenes\"\ndef qsort $ the (Fn (List Number) (-> (List Number)))\n  fn (xs)\n    if (<= (count xs) 1) xs\n      let\n          pivot $ .unwrap-or (first xs) 0\n          tail $ rest xs\n          smaller $ .filter tail $ fn (x) (< x pivot)\n          larger $ .filter tail $ fn (x) (>= x pivot)\n        concat (qsort smaller) ([] pivot) (qsort larger)\n\ndef sieve $ the (Fn (List Number) (-> (List Number)))\n  fn (xs)\n    if (.empty? xs) (the (List Number) $ [])\n      let\n          p $ .unwrap-or (first xs) 2\n          tail $ rest xs\n          kept $ .filter tail $ fn (x) (not= 0 (.rem x p))\n        prepend (sieve kept) p\n\nlet\n    sorted $ the (List Number) $ qsort ([] 9 3 7 1 8 2 6 4 5)\n    primes $ the (List Number) $ sieve (range 2 31)\n  println \"|Quicksort:\" sorted\n  println \"|Primes <= 30:\" primes\n  count primes\n"
+              ExampleItem :key :snap-minimal :label "|Snapshot · Minimal" :category :snapshot :summary "|Single-namespace calcit.cirru Snapshot with typed entry" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |greet $ %{} :CodeEntry (:doc \"|Build a greeting string.\")\n          :schema $ quote $ Fn String (-> String)\n          :code $ quote\n            defn greet (name)\n              str \"|Hello from Snapshot, \" name \"|!\"\n        |main! $ %{} :CodeEntry (:doc \"|Entry point.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  msg $ greet |Calcit-0.84.1\n                println msg\n                , msg\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.main)\n"
+              ExampleItem :key :snap-multi-ns :label "|Snapshot · Multi-NS" :category :snapshot :summary "|Multi-namespace Snapshot: demo.schema, demo.service & demo.main" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.schema $ %{} :FileEntry\n      :defs $ {}\n        |User $ %{} :CodeEntry (:doc \"|User record.\")\n          :schema $ quote StructDef\n          :code $ quote\n            defstruct User (:name String) (:active Bool)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.schema)\n    |demo.service $ %{} :FileEntry\n      :defs $ {}\n        |active-names $ %{} :CodeEntry (:doc \"|Return names of active users.\")\n          :schema $ quote $ Fn (List demo.schema/User) (-> (List String))\n          :code $ quote\n            defn active-names (users)\n              -> users\n                .filter $ fn (u) (:active u)\n                .map $ fn (u) (:name u)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.service\n            :require\n              demo.schema :refer $ User\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |main! $ %{} :CodeEntry (:doc \"|Run multi-namespace demo.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  users $ []\n                    User :name |Ada :active true\n                    User :name |Bob :active false\n                    User :name |Grace :active true\n                  names $ active-names users\n                println \"|Active users:\" names\n                .join-string names \"|, \"\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.main\n            :require\n              demo.schema :refer $ User\n              demo.service :refer $ active-names\n"
+              ExampleItem :key :snap-trait-macro :label "|Snapshot · Trait & Macro" :category :snapshot :summary "|Snapshot with deftrait/defimpl and typed defmacro (:schema $ quote $ Macro ...)" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.macros $ %{} :FileEntry\n      :defs $ {}\n        |log-and-return $ %{} :CodeEntry (:doc \"|Log a label and return the evaluated expression.\")\n          :schema $ quote $ Macro Syntax Syntax (-> (Expr String))\n          :code $ quote\n            defmacro log-and-return (label expr)\n              quasiquote $ let\n                  v ~expr\n                println ~label v\n                , v\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.macros)\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |Printable $ %{} :CodeEntry (:doc \"|Formatting trait.\")\n          :schema $ quote Trait\n          :code $ quote\n            deftrait Printable\n              .show $ Fn Self (-> String)\n        |Metric $ %{} :CodeEntry (:doc \"|Metric struct.\")\n          :schema $ quote StructDef\n          :code $ quote\n            defstruct Metric (:key String) (:value Number) (:impls Printable)\n        |Metric-Printable $ %{} :CodeEntry (:doc \"|Printable impl for Metric.\")\n          :schema $ quote Impl\n          :code $ quote\n            defimpl Metric Printable\n              .show $ fn (self)\n                str (:key self) \"|=\" (:value self)\n        |main! $ %{} :CodeEntry (:doc \"|Entry point.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  m $ Metric :key |latency_ms :value 12\n                log-and-return \"|Metric:\" (.show m)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.main\n            :require\n              demo.macros :refer $ log-and-return\n"
+              ExampleItem :key :snap-workflow :label "|Snapshot · Workflow" :category :snapshot :summary "|Calcium-style workflow Snapshot: demo.model, demo.updater & demo.main" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.model $ %{} :FileEntry\n      :defs $ {}\n        |State $ %{} :CodeEntry (:doc \"|Workflow state.\")\n          :schema $ quote StructDef\n          :code $ quote\n            defstruct State (:rev Number) (:counters (Map Tag Number))\n        |Op $ %{} :CodeEntry (:doc \"|Typed workflow operations.\")\n          :schema $ quote EnumDef\n          :code $ quote\n            defenum Op\n              :inc Tag Number\n              :reset Tag\n        |init-state $ %{} :CodeEntry (:doc \"|Initial state.\")\n          :schema $ quote State\n          :code $ quote\n            def init-state $ State :rev 0 :counters $ {} (:clicks 0) (:runs 0)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.model)\n    |demo.updater $ %{} :FileEntry\n      :defs $ {}\n        |updater $ %{} :CodeEntry (:doc \"|Deterministic state reducer.\")\n          :schema $ quote $ Fn demo.model/State demo.model/Op (-> demo.model/State)\n          :code $ quote\n            defn updater (state op)\n              let\n                  next-state $ match op\n                    (:inc k delta)\n                      update-path state (:counters k) $ fn (n) (+ n delta)\n                    (:reset k)\n                      assoc-path state (:counters k) 0\n                assoc next-state :rev (+ (:rev next-state) 1)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.updater\n            :require\n              demo.model :refer $ State Op\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |main! $ %{} :CodeEntry (:doc \"|Replay operations and print converged state.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  ops $ []\n                    Op :inc :clicks 2\n                    Op :inc :runs 1\n                    Op :inc :clicks 3\n                    Op :reset :runs\n                  final-state $ .foldl ops init-state updater\n                println \"|Converged:\" final-state\n                str \"|rev=\" (:rev final-state) \"|, clicks=\" (.unwrap-or (get (:counters final-state) :clicks) 0)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.main\n            :require\n              demo.model :refer $ Op init-state\n              demo.updater :refer $ updater\n"
+          :schema $ quote $ List ExampleItem
+        'find-example $ %{} 'CodeEntry (:doc "|Find a built-in example by its Tag key.")
+          :code $ quote $ defn find-example (key)
+            .find examples $ fn (item)
+              = (:key item) key
+          :schema $ quote $ Fn Tag
+            -> $ Option ExampleItem
+        'snapshot-examples $ %{} 'CodeEntry (:doc "|All canonical calcit.cirru Snapshot examples.")
+          :code $ quote $ def snapshot-examples
+            .filter examples $ fn (item)
+              = (:category item) :snapshot
+          :schema $ quote $ List ExampleItem
+        'snippet-examples $ %{} 'CodeEntry (:doc "|All snippet-mode examples.")
+          :code $ quote $ def snippet-examples
+            .filter examples $ fn (item)
+              = (:category item) :snippet
+          :schema $ quote $ List ExampleItem
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.examples
     'app.main $ %{} 'FileEntry
       :defs $ {}
-        '*reel $ %{} 'CodeEntry
+        '*reel $ %{} 'CodeEntry (:doc "|Root Reel state container.")
           :code $ quote $ defref *reel
             typed/State :base schema/store :store schema/store :records schema/empty-records :pointer None :stopped? false :display? false :merged? false
           :schema $ quote $ Ref (typed/State schema/Op schema/Store)
-        'dispatch! $ %{} 'CodeEntry
+        '*wasm-error $ %{} 'CodeEntry (:doc "|Last WASM runtime load error message, if any.")
+          :code $ quote $ defref *wasm-error |
+          :schema $ quote $ Ref String
+        '*wasm-status $ %{} 'CodeEntry
+          :doc "|Reactive WASM runtime load status (loading, ready, or error)."
+          :code $ quote $ defref *wasm-status |loading
+          :schema $ quote $ Ref String
+        'dispatch! $ %{} 'CodeEntry (:doc "|Apply an app Op or Reel Control and re-render.")
           :code $ quote $ defn dispatch! (op)
             when config/dev? $ js/console.log |Dispatch: op
             reset! *reel $ match op
@@ -240,6 +424,7 @@
             , &unit
           :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry
+          :doc "|Application entry point: restore storage, mount Respo UI, and boot Calcit 0.84.1 WASM."
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
@@ -253,8 +438,8 @@
               match restored
                 (:ok _)
                   do
-                    browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
-                    browser/document-add-event-listener! |visibilitychange $ fn (event)
+                    browser/add-event-listener! |beforeunload $ fn (_event) (persist-storage!)
+                    browser/document-add-event-listener! |visibilitychange $ fn (_event)
                       match (browser/visibility-state)
                         (:hidden) (persist-storage!)
                         _ &unit
@@ -262,27 +447,24 @@
                     , &unit
                 (:err error)
                   do
-                      js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
-                      , |error $ str "|Could not restore saved state. Automatic saving is paused: " error
+                    let
+                        show-hud! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+                      show-hud! |error $ str "|Could not restore saved state. Automatic saving is paused: " error
                     , &unit
-            ->
-                js-cast init $ Fn (-> js-ffi.shared/PromiseHost) (:features :js-ffi)
-              .!then $ fn (w)
-                fn-type $ Fn JsValue $ -> Unit
-                js/console.log "|loaded wasm" w
-                , &unit
-            register-log!
+            bridge/boot-wasm! $ fn (status err-msg) (reset! *wasm-status status) (reset! *wasm-error err-msg) (render-app!) &unit
             println "|App started."
             , &unit
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'mount-target $ %{} 'CodeEntry
+        'mount-target $ %{} 'CodeEntry (:doc "|Resolve the .app mount DOM element.")
           :code $ quote $ defn mount-target ()
             .unwrap $ respo-dom/query-selector |.app
           :schema $ quote $ Fn (-> respo.dom/DomElement) (:features :js-ffi)
         'on-reel-control! $ %{} 'CodeEntry
+          :doc "|Forward Reel devtools control actions to dispatch!."
           :code $ quote $ defn on-reel-control! (control) (dispatch! control)
           :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry
+          :doc "|Persist current playground store to localStorage."
           :code $ quote $ defn persist-storage! ()
             println "|Saved at" $ :iso $ date-now-snapshot
             browser/storage-set! (:storage-key config/site)
@@ -290,6 +472,7 @@
             , &unit
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'read-saved-store $ %{} 'CodeEntry
+          :doc "|Decode and validate persisted playground state from Cirru EDN."
           :code $ quote $ defn read-saved-store (raw)
             match (edn:parse raw)
               (:ok data)
@@ -353,39 +536,29 @@
                   read-saved-store "|{} (:states ({} (:cursor ({} (:content |sample) (:snippet :range)))))"
                 assert= (Result :err |Invalid-playground-snippet) (read-saved-store "|{} (:states ({} (:cursor ([])) (:data ([]))))")
               :tags $ #{} :unit
-        'register-log! $ %{} 'CodeEntry
-          :code $ quote $ defn register-log! ()
-            calcit.js/js-set js/window |_calcit_log $ fn (content)
-              fn-type $ Fn JsValue $ -> Unit
-              append-result! $ contract/expect-string |WASM-log content
-            calcit.js/js-set js/window |_calcit_error $ fn (content)
-              fn-type $ Fn JsValue $ -> Unit
-              append-result! $ contract/expect-string |WASM-error content
-            , &unit
-          :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
-        'reload! $ %{} 'CodeEntry
+        'reload! $ %{} 'CodeEntry (:doc "|Hot-reload entry point.")
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
               do (clear-cache!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
                 render-app!
-                (js-cast hud! (Fn String String (-> Unit) (:features :js-ffi)))
-                  , |ok~ |Ok
-              (js-cast hud! (Fn String JsObject (-> Unit) (:features :js-ffi)))
-                , |error build-errors
+                let
+                    show-hud! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+                  show-hud! |ok~ |Ok
+              let
+                  show-err! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :js-ffi)
+                show-err! |error build-errors
             , &unit
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
-        'render-app! $ %{} 'CodeEntry
+        'render-app! $ %{} 'CodeEntry (:doc "|Render the Respo component tree into .app.")
           :code $ quote $ defn render-app! ()
             render-with! (mount-target)
-              fn ()
-                fn-type $ Fn $ -> respo.schema/Component
-                comp-container @*reel on-reel-control!
-              fn (op)
-                fn-type $ Fn schema/Op (-> Unit) (:features :io :state)
-                dispatch! op
-          :schema $ quote $ Fn (-> Unit) (:features :io :state)
-        'restore-storage! $ %{} 'CodeEntry
+              fn () $ comp-container @*reel on-reel-control!
+                fn (op) (dispatch! op)
+                , @*wasm-status @*wasm-error
+              fn (op) (dispatch! op)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'restore-storage! $ %{} 'CodeEntry (:doc "|Restore saved store into Reel state.")
           :code $ quote $ defn restore-storage! (raw)
             match (read-saved-store raw)
               (:ok store)
@@ -397,6 +570,7 @@
             -> $ Result Unit String
             :features :io :js-ffi :state
         'write-saved-store $ %{} 'CodeEntry
+          :doc "|Encode playground store into canonical Cirru EDN."
           :code $ quote $ defn write-saved-store (store)
             let
                 empty-cursor $ EdnValue :list $ []
@@ -426,17 +600,16 @@
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.main $ :require
           respo.core :refer $ render-with! clear-cache! >> pick-state
-          app.comp.container :refer $ comp-container append-result!
+          app.comp.container :refer $ comp-container
+          app.bridge :as bridge
           app.updater :refer $ updater
           app.schema :as schema
           reel.util :refer $ listen-devtools!
           app.config :as config
           |./calcit.build-errors :default build-errors
           |bottom-tip :default hud!
-          |../pkg/calcit_wasm_play :default init
           js-ffi.shared :refer $ date-now-snapshot now-ms
           reel.typed :as typed
-          js-ffi.contract :as contract
           js-ffi.browser :as browser
           respo.ffi.browser :as respo-dom
           respo.cursor :refer $ update-state-map
@@ -500,3 +673,189 @@
       :ns $ %{} 'NsEntry $ :code
         quote $ ns app.updater $ :require
           respo.cursor :refer $ update-state-map
+    'app.webmcp $ %{} 'FileEntry
+      :defs $ {}
+        'PlaygroundState $ %{} 'CodeEntry
+          :doc "|Snapshot of playground state passed into synchronous WebMCP tools."
+          :code $ quote $ defstruct PlaygroundState (:selected-key Tag) (:mode String) (:wasm-status String) (:code String) (:output String)
+          :schema $ quote StructDef
+        'build-run-tool $ %{} 'CodeEntry
+          :doc "|Build the asynchronous run_calcit WebMCP tool backed by Calcit 0.84.1 WASM."
+          :code $ quote $ defn build-run-tool (on-after-run!)
+            mcp-schema/async-tool |run_calcit "|Execute Calcit snippet or calcit.cirru Snapshot code in the in-browser Calcit 0.84.1 WASM runtime and return structured output."
+              mcp-schema/schema-object "|Optional code override; runs current editor code if omitted."
+                {} $ |code $ mcp-schema/schema-string "|Optional Calcit snippet or calcit.cirru Snapshot source code to execute."
+                []
+              mcp-schema/default-annotations
+              fn (args done!)
+                let
+                    source $ match (get-opt-string args |code)
+                      (:some provided)
+                        do (bridge/write-editor-code! provided) provided
+                      (:none) (bridge/read-editor-code)
+                  bridge/set-output-text! |
+                  bridge/execute-calcit! source bridge/append-output-line! $ fn (status mode transcript return-val duration-ms)
+                    let
+                        summary-line $ str &newline return-val &newline &newline "|; " mode "| · " status "| · " duration-ms |ms
+                        full-output $ if (.empty? transcript) summary-line $ str transcript summary-line
+                        payload $ json:stringify $ JsonValue :object
+                          {}
+                            |status $ JsonValue :string status
+                            |mode $ JsonValue :string mode
+                            |output $ JsonValue :string transcript
+                            |result $ JsonValue :string return-val
+                            |duration_ms $ JsonValue :number duration-ms
+                      bridge/append-output-line! summary-line
+                      on-after-run! source mode full-output
+                      if (= status |ok)
+                        done! $ Result :ok payload
+                        done! $ Result :err payload
+          :schema $ quote $ Fn
+            Fn String String String (-> Unit) (:features :io :state)
+            -> mcp-schema/WebMcpAsyncTool
+        'build-sync-tools $ %{} 'CodeEntry
+          :doc "|Build the 5 synchronous WebMCP tools for the Calcit Playground."
+          :code $ quote $ defn build-sync-tools (state on-select-example! on-set-code! on-clear-output!)
+            let
+                empty-schema $ mcp-schema/schema-object "|No arguments required." ({}) ([])
+                read-only-ann $ mcp-schema/ToolAnnotations :read-only-hint true :destructive-hint false :idempotent-hint true
+                mut-ann $ mcp-schema/ToolAnnotations :read-only-hint false :destructive-hint false :idempotent-hint true
+                list-schema $ mcp-schema/schema-object "|Optional category filter."
+                  {} $ |category $ mcp-schema/schema-enum "|Filter by example category: snippet or snapshot." ([] |snippet |snapshot)
+                  []
+                load-schema $ mcp-schema/schema-object "|Example selection parameters."
+                  {} $ |key $ mcp-schema/schema-string "|Example key such as basics, traits, or snap-minimal."
+                  [] |key
+                set-code-schema $ mcp-schema/schema-object "|Editor code replacement parameters."
+                  {} $ |code $ mcp-schema/schema-string "|Calcit snippet or canonical calcit.cirru Snapshot EDN source code."
+                  [] |code
+              []
+                mcp-schema/WebMcpTool :name |list_examples :description "|List all 14 curated Calcit 0.84.1 playground examples (10 snippets and 4 calcit.cirru snapshots)." :input-schema list-schema :annotations read-only-ann :handler $ fn (args)
+                  let
+                      filtered $ match (get-opt-string args |category)
+                        (:some cat)
+                          .filter examples/examples $ fn (item)
+                            =
+                              to-string $ :category item
+                              , cat
+                        (:none) examples/examples
+                      items $ .map filtered example->json
+                    the (Result String String)
+                      Result :ok $ json:stringify $ JsonValue :object
+                        {}
+                          |count $ JsonValue :number $ count items
+                          |examples $ JsonValue :array items
+                mcp-schema/WebMcpTool :name |get_playground_state :description "|Read current playground state including selected example, detected mode, WASM status, editor code, and last output." :input-schema empty-schema :annotations read-only-ann :handler $ fn (_args)
+                  the (Result String String)
+                    Result :ok $ json:stringify $ JsonValue :object
+                      {}
+                        |selected_example $ JsonValue :string $ to-string (:selected-key state)
+                        |mode $ JsonValue :string $ :mode state
+                        |wasm_status $ JsonValue :string $ :wasm-status state
+                        |code $ JsonValue :string $ :code state
+                        |output $ JsonValue :string $ :output state
+                mcp-schema/WebMcpTool :name |load_example :description "|Load one of the 14 built-in Calcit 0.84.1 examples into the playground editor by key." :input-schema load-schema :annotations mut-ann :handler $ fn (args)
+                  match (get-opt-string args |key)
+                    (:some key-str)
+                      match
+                        examples/find-example $ to-tag key-str
+                        (:some item)
+                          let
+                              next-mode $ if
+                                = (:category item) :snapshot
+                                , |snapshot |snippet
+                            on-select-example! (:key item) (:code item) next-mode
+                            Result :ok $ json:stringify $ JsonValue :object
+                              {}
+                                |loaded $ JsonValue :bool true
+                                |key $ JsonValue :string $ to-string (:key item)
+                                |label $ JsonValue :string $ :label item
+                                |category $ JsonValue :string $ to-string (:category item)
+                                |mode $ JsonValue :string next-mode
+                        (:none)
+                          Result :err $ str "|Unknown example key: " key-str
+                    (:none) (Result :err "|Missing required string argument: key")
+                mcp-schema/WebMcpTool :name |set_editor_code :description "|Replace the playground editor contents with custom Calcit snippet or calcit.cirru Snapshot code." :input-schema set-code-schema :annotations mut-ann :handler $ fn (args)
+                  match (get-opt-string args |code)
+                    (:some next-code)
+                      let
+                          next-mode $ detect-mode-pure next-code
+                        on-set-code! next-code next-mode
+                        Result :ok $ json:stringify $ JsonValue :object
+                          {}
+                            |ok $ JsonValue :bool true
+                            |mode $ JsonValue :string next-mode
+                            |length $ JsonValue :number $ count next-code
+                    (:none) (Result :err "|Missing required string argument: code")
+                mcp-schema/WebMcpTool :name |clear_output :description "|Clear the playground output console." :input-schema empty-schema :annotations mut-ann :handler $ fn (_args) (on-clear-output!)
+                  the (Result String String)
+                    Result :ok $ json:stringify $ JsonValue :object
+                      {} $ |cleared $ JsonValue :bool true
+          :schema $ quote $ Fn PlaygroundState
+            Fn Tag String String (-> Unit) (:features :io :state)
+            Fn String String (-> Unit) (:features :io :state)
+            Fn (-> Unit) (:features :io :state)
+            -> $ List mcp-schema/WebMcpTool
+          :tests $ [] $ %{} 'TestEntry (:name |registers-and-invokes-list-and-load-examples)
+            :code $ quote $ let
+                *selected $ ref :basics
+                *code $ ref |
+                *mode $ ref |snippet
+                state $ PlaygroundState :selected-key :basics :mode |snippet :wasm-status |ready :code | :output |
+                tools $ build-sync-tools state
+                  fn (k c m) (reset! *selected k) (reset! *code c) (reset! *mode m) &unit
+                  fn (c m) (reset! *code c) (reset! *mode m) &unit
+                  fn () &unit
+              .each tools $ fn (t) (mcp/register-tool! t)
+              match
+                mcp/invoke-local-tool! |list_examples $ {}
+                (:ok json-str)
+                  do
+                    assert= true $ .includes? json-str |snap-minimal
+                    assert= true $ .includes? json-str |basics
+                (:err e) (raise e)
+              match
+                mcp/invoke-local-tool! |load_example $ {} $ |key (JsonValue :string |snap-minimal)
+                (:ok json-str)
+                  do
+                    assert= true $ .includes? json-str |snapshot
+                    assert= :snap-minimal @*selected
+                    assert= |snapshot @*mode
+                (:err e) (raise e)
+              assert= true $ .err? $ mcp/invoke-local-tool! |load_example
+                {} $ |key $ JsonValue :string |does-not-exist
+              .each tools $ fn (t)
+                mcp/unregister-tool! $ :name t
+              , &unit
+            :tags $ #{} :unit
+        'detect-mode-pure $ %{} 'CodeEntry
+          :doc "|Pure fallback mode detector matching Snapshot EDN structure."
+          :code $ quote $ defn detect-mode-pure (code)
+            let
+                trimmed $ .trim code
+              if
+                and (.starts-with? trimmed |{}) (.includes? trimmed |:package) (.includes? trimmed |:files)
+                , |snapshot |snippet
+          :schema $ quote $ Fn String (-> String)
+        'example->json $ %{} 'CodeEntry
+          :doc "|Serialize an ExampleItem into a JsonValue object."
+          :code $ quote $ defn example->json (item)
+            JsonValue :object $ {}
+              |key $ JsonValue :string $ to-string (:key item)
+              |label $ JsonValue :string $ :label item
+              |category $ JsonValue :string $ to-string (:category item)
+              |summary $ JsonValue :string $ :summary item
+          :schema $ quote $ Fn examples/ExampleItem (-> JsonValue)
+        'get-opt-string $ %{} 'CodeEntry
+          :doc "|Extract an optional string argument from a WebMCP tool args map."
+          :code $ quote $ defn get-opt-string (args key)
+            match (get args key)
+              (:some val)
+                match val
+                  (:string s) (Some s)
+                  _ None
+              (:none) None
+          :schema $ quote $ Fn (Map String JsonValue) String
+            -> $ Option String
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns app.webmcp $ :require (respo-webmcp.schema :as mcp-schema) (respo-webmcp.core :as mcp) (app.examples :as examples) (app.bridge :as bridge)

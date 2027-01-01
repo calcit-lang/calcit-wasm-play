@@ -10,7 +10,8 @@ license = "MIT"
 
 [dependencies]
 # The browser embeds the interpreter, not Calcit's WASM code-generation backend.
-calcit = { version = "=0.80.6", default-features = false }
+calcit = { version = "=0.84.1", default-features = false }
+cirru_edn = "0.8.3"
 wasm-bindgen = "0.2.108"
 console_error_panic_hook = "*"
 web-sys = { version = "0.3.85", features = ["console", 'Window'] }
@@ -23,3 +24,8 @@ crate-type = ["cdylib", "rlib"]
 debug = false
 opt-level = "s"
 lto = true
+codegen-units = 1
+strip = "symbols"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-Os", "--enable-bulk-memory", "--enable-nontrapping-float-to-int"]
