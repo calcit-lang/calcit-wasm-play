@@ -119,9 +119,9 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "calcit"
-version = "0.84.1"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "873a867b82b57e28d03506c122f1345c8457c378cdb19269be41924c5704de9c"
+checksum = "6055886323acd7b032c8127bb2b4e3f8d13cabe727ce821b1b5655d1cb6a1d07"
 dependencies = [
  "argh",
  "base64 0.22.1",
@@ -149,9 +149,9 @@ dependencies = [
 
 [[package]]
 name = "calcit-cli"
-version = "0.84.1"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d93ee4f08bbb2a8257bef17f8e49434fed526b873a316122f75c95cb8b083265"
+checksum = "20735c484194dfc2616fdb1e8d3edc55e9c5218e9a973613563d3150b8744688"
 dependencies = [
  "argh",
  "bisection_key",
@@ -175,9 +175,9 @@ dependencies = [
 
 [[package]]
 name = "calcit-core"
-version = "0.84.1"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31476bc14fa1e1052f9c46ea19a2044a5ad0101e9f2368282a53fb0043784608"
+checksum = "c70aefb2d0fb4d777d8ec7f24c3e288c8743982b498ca12fdb070075a8bb6e35"
 dependencies = [
  "calcit_native_ffi",
  "cirru_edn",
@@ -200,9 +200,9 @@ dependencies = [
 
 [[package]]
 name = "calcit-js"
-version = "0.84.1"
+version = "0.85.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8451bb7a41f2e600d31a09666c6971df62b14232f77a05056069d11389bd0afa"
+checksum = "f8c790e364e10625a570d86ddca002877d195161b14cfe7fcc318432c37fef05"
 dependencies = [
  "base64 0.22.1",
  "calcit-core",

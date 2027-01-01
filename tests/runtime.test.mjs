@@ -113,12 +113,12 @@ test('syntax errors and Snapshot type errors return messages and the WASM instan
   assert.equal(run_code('* 6 7'), '42');
 });
 
-test('all 14 built-in examples (10 Snippets + 4 Snapshots) execute cleanly in Calcit 0.84.1 WASM', () => {
+test('all 15 built-in examples (11 Snippets + 4 Snapshots) execute cleanly in Calcit 0.85.0 WASM', () => {
   const examples = loadBuiltinExamplesFromSnapshot();
-  assert.equal(examples.length, 14, `Expected 14 built-in examples, found ${examples.length}`);
+  assert.equal(examples.length, 15, `Expected 15 built-in examples, found ${examples.length}`);
   const snippets = examples.filter((e) => e.category === 'snippet');
   const snapshots = examples.filter((e) => e.category === 'snapshot');
-  assert.equal(snippets.length, 10, `Expected 10 snippet examples, found ${snippets.length}`);
+  assert.equal(snippets.length, 11, `Expected 11 snippet examples, found ${snippets.length}`);
   assert.equal(snapshots.length, 4, `Expected 4 snapshot examples, found ${snapshots.length}`);
 
   for (const ex of examples) {
@@ -127,7 +127,7 @@ test('all 14 built-in examples (10 Snippets + 4 Snapshots) execute cleanly in Ca
     assert.equal(
       out.startsWith('Error:'),
       false,
-      `Example :${ex.key} failed in Calcit 0.84.1 WASM:\n${out}`
+      `Example :${ex.key} failed in Calcit 0.85.0 WASM:\n${out}`
     );
   }
 });

@@ -10,7 +10,7 @@ license = "MIT"
 
 [dependencies]
 # The browser embeds the interpreter, not Calcit's WASM code-generation backend.
-calcit = { version = "=0.84.1", default-features = false }
+calcit = { version = "=0.85.0", default-features = false }
 cirru_edn = "0.8.3"
 wasm-bindgen = "0.2.108"
 console_error_panic_hook = "*"

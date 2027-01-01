@@ -147,7 +147,7 @@ export function execute_calcit(code, on_chunk, on_finish) {
   };
 
   if (status !== "ready") {
-    emitChunk(";; ⏳ Waiting for Calcit 0.84.1 WASM runtime...");
+    emitChunk(";; ⏳ Waiting for Calcit 0.85.0 WASM runtime...");
   }
 
   return ensureWasmReady()

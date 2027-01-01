@@ -17,7 +17,7 @@
                 set-output-text! $ str prev &newline line
           :schema $ quote $ Fn String (-> Unit) (:features :js-ffi)
         'boot-wasm! $ %{} 'CodeEntry
-          :doc "|Start loading the embedded Calcit 0.84.1 WASM runtime and report status updates."
+          :doc "|Start loading the embedded Calcit 0.85.0 WASM runtime and report status updates."
           :code $ quote $ defn boot-wasm! (on-status)
             (js-cast boot_wasm (Fn (Fn String String (-> Unit) (:features :io :state)) (-> JsValue) (:features :io :js-ffi :state)))
               , on-status
@@ -61,7 +61,7 @@
               (:none) |
           :schema $ quote $ Fn (-> String) (:features :js-ffi)
         'run-editor-code! $ %{} 'CodeEntry
-          :doc "|Run the current #code editor contents in Calcit 0.84.1 WASM and render output to #result."
+          :doc "|Run the current #code editor contents in Calcit 0.85.0 WASM and render output to #result."
           :code $ quote $ defn run-editor-code! (on-mode)
             let
                 code $ read-editor-code
@@ -215,7 +215,7 @@
             Fn schema/Op (-> Unit) (:features :io :state)
             , String String (-> respo.schema/Component) (:features :io :js-ffi :state)
         'comp-nav $ %{} 'CodeEntry
-          :doc "|Top navigation bar with live WASM 0.84.1 status, WebMCP pill, Run action, and external links."
+          :doc "|Top navigation bar with live WASM 0.85.0 status, WebMCP pill, Run action, and external links."
           :code $ quote $ defcomp comp-nav (wasm-status wasm-error on-run!)
             let
                 status-class $ cond
@@ -225,7 +225,7 @@
                   true "|pg-badge pg-badge-loading"
                 status-label $ cond
                     = wasm-status |ready
-                    , "|WASM v0.84.1"
+                    , "|WASM v0.85.0"
                   (= wasm-status |error) "|WASM Error"
                   true |Loading...
               div
@@ -269,7 +269,7 @@
                     :on-click $ fn (_e _d!) (bridge/clear-output!)
                 pre
                   {} (:class-name |pg-result) (:id |result)
-                  <> "|;; Press Run (⌘↵ / Ctrl↵) to execute in Calcit 0.84.1 WASM"
+                  <> "|;; Press Run (⌘↵ / Ctrl↵) to execute in Calcit 0.85.0 WASM"
           :schema $ quote $ Fn Number (-> respo.schema/Component) (:features :io :js-ffi :state)
         'effect-codearea $ %{} 'CodeEntry
           :doc "|Synchronize textarea value and initialize codearea editor behavior on mount or revision change."
@@ -364,20 +364,21 @@
                 , |snapshot |snippet
           :schema $ quote $ Fn Tag (-> String)
         'examples $ %{} 'CodeEntry
-          :doc "|Curated Calcit 0.84.1 examples: 10 snippets and 4 canonical calcit.cirru Snapshots."
+          :doc "|Curated Calcit 0.85.0 examples: 11 snippets and 4 canonical calcit.cirru Snapshots."
           :code $ quote $ def examples
             []
-              ExampleItem :key :basics :label |Basics :category :snippet :summary "|Bindings, typed closures with the, cond control flow, and console output" :code "|; \"Calcit 0.84.1 Basics: bindings, typed closures & control flow\"\ndef classify $ the (Fn Number (-> String))\n  fn (n)\n    cond\n      (< n 0) \"|negative\"\n      (= n 0) \"|zero\"\n      (> n 10) \"|large\"\n      true \"|small\"\n\nlet\n    nums $ [] -3 0 7 42\n    labels $ .map nums classify\n  println \"|Classified:\" labels\n  str \"|count=\" (count labels) \"|, last=\" (.unwrap-or (last labels) |none)\n"
+              ExampleItem :key :basics :label |Basics :category :snippet :summary "|Bindings, typed closures with the, cond control flow, and console output" :code "|; \"Calcit 0.85.0 Basics: bindings, typed closures & control flow\"\ndef classify $ the (Fn Number (-> String))\n  fn (n)\n    cond\n      (< n 0) \"|negative\"\n      (= n 0) \"|zero\"\n      (> n 10) \"|large\"\n      true \"|small\"\n\nlet\n    nums $ [] -3 0 7 42\n    labels $ .map nums classify\n  println \"|Classified:\" labels\n  str \"|count=\" (count labels) \"|, last=\" (.unwrap-or (last labels) |none)\n"
               ExampleItem :key :literals :label "|Literals & Data" :category :snippet :summary "|Immutable Lists, Maps, Sets, Tags, and persistent updates" :code "|; \"Immutable Collections: List, Map, Set & Tags\"\nlet\n    xs $ [] 10 20 30\n    ys $ conj xs 40\n    profile $ {}\n      :name |Ada\n      :role |maintainer\n    updated $ assoc profile :role |core-maintainer\n    tags $ #{} :wasm :typed :cirru\n  println \"|List:\" ys \"|Set has :wasm?\" (contains? tags :wasm)\n  println \"|Updated profile:\" updated\n  .unwrap-or (get updated :role) |none\n"
               ExampleItem :key :pipelines :label "|Pipelines & Paths" :category :snippet :summary "|Threading ->, Foldable .foldl/.filter/.map, assoc-path & update-path" :code "|; \"Threading ->, Foldable & Nested Path Updates\"\ndefstruct UserInfo\n  :name String\n  :visits Number\n\ndefstruct Flags\n  :beta Bool\n\ndefstruct AppState\n  :user UserInfo\n  :flags Flags\n\nlet\n    nums $ range 1 11\n    even-squares $ -> nums\n      .filter $ fn (n) (= 0 (.rem n 2))\n      .map $ fn (n) (* n n)\n    total $ .foldl even-squares 0 $ fn (acc x) (+ acc x)\n    state $ AppState :user (UserInfo :name |Ada :visits 1) :flags (Flags :beta false)\n    next-state $ -> state\n      assoc-path (:flags :beta) true\n      update-path (:user :visits) $ fn (n) (+ n 1)\n  println \"|Even squares:\" even-squares \"|sum:\" total\n  println \"|Next state:\" next-state\n  , total\n"
               ExampleItem :key :structs :label "|Structs & Fields" :category :snippet :summary "|Nominal defstruct definitions, field access, and immutable assoc updates" :code "|; \"Nominal Structs & Immutable Updates\"\ndefstruct Point\n  :x Number\n  :y Number\n\ndef translate $ the (Fn Point Number Number (-> Point))\n  fn (p dx dy)\n    -> p\n      assoc :x (+ (:x p) dx)\n      assoc :y (+ (:y p) dy)\n\ndef dist-sq $ the (Fn Point (-> Number))\n  fn (p)\n    + (* (:x p) (:x p)) (* (:y p) (:y p))\n\nlet\n    p0 $ Point :x 1 :y 2\n    p1 $ translate p0 2 2\n  println \"|Moved:\" p0 \"|->\" p1\n  dist-sq p1\n"
               ExampleItem :key :enums :label "|Enums & Match" :category :snippet :summary "|Algebraic defenum variants and exhaustive pattern matching" :code "|; \"Algebraic Enums & Exhaustive Pattern Matching\"\ndefenum Shape\n  :circle Number\n  :rect Number Number\n  :triangle Number Number\n\ndef area $ the (Fn Shape (-> Number))\n  fn (s)\n    match s\n      (:circle r) (* 3.14159 r r)\n      (:rect w h) (* w h)\n      (:triangle b h) (* 0.5 b h)\n\nlet\n    shapes $ []\n      Shape :circle 2\n      Shape :rect 4 6\n      Shape :triangle 10 5\n    areas $ .map shapes area\n  println \"|Areas:\" areas\n  .foldl areas 0 $ fn (acc a) (+ acc a)\n"
               ExampleItem :key :traits :label "|Traits & Dyn" :category :snippet :summary "|deftrait, defimpl, and heterogeneous dispatch via dyn:box" :code "|; \"Traits, Implementations & Dynamic Dispatch (dyn:box)\"\ndeftrait Describable\n  .describe $ Fn Self (-> String)\n\ndefstruct User\n  :name String\n  :impls Describable\n\ndefimpl User Describable\n  .describe $ fn (self)\n    str \"|User(\" (:name self) \"|)\"\n\ndefstruct Bot\n  :id Number\n  :impls Describable\n\ndefimpl Bot Describable\n  .describe $ fn (self)\n    str \"|Bot#\" (:id self)\n\nlet\n    items $ []\n      dyn:box (User :name |Ada) Describable\n      dyn:box (Bot :id 42) Describable\n    lines $ .map items $ fn (item) (.describe item)\n  println \"|Described:\" lines\n  .join-string lines \"|, \"\n"
               ExampleItem :key :result :label "|Result & Option" :category :snippet :summary "|Error propagation with let? and optional chaining with let-some?" :code "|; \"Result Propagation (let?) & Optional Chaining (let-some?)\"\ndef safe-div $ the (Fn Number Number (-> (Result Number String)))\n  fn (a b)\n    if (= b 0)\n      Result :err \"|division by zero\"\n      Result :ok (/ a b)\n\ndef compute $ the (Fn Number Number Number (-> (Result Number String)))\n  fn (a b c)\n    let?\n        x $ safe-div a b\n        y $ safe-div x c\n      Result :ok (+ y 10)\n\nlet\n    ok-res $ compute 100 5 2\n    err-res $ compute 100 0 2\n    opt-res $ let-some?\n        a $ Option :some 20\n        b $ Option :some 22\n      Option :some (+ a b)\n  println \"|ok-res:\" ok-res \"|err-res:\" err-res\n  println \"|opt-res:\" (.unwrap-or opt-res 0)\n  , ok-res\n"
-              ExampleItem :key :json :label "|JSON & EDN" :category :snippet :summary "|Typed JsonValue encoding and try-parse-cirru-edn-as struct decoding" :code "|; \"Typed JsonValue & Cirru EDN Decoding\"\ndefstruct Config\n  :host String\n  :port Number\n\nlet\n    payload $ JsonValue :object $ {}\n      |lang (JsonValue :string |Calcit)\n      |version (JsonValue :string |0.84.1)\n      |wasm (JsonValue :bool true)\n    encoded $ .to-json payload\n    cfg $ try-parse-cirru-edn-as \"|{} (:host |localhost) (:port 8080)\" Config\n  println \"|JSON:\" encoded\n  println \"|Parsed Config:\" cfg\n  , encoded\n"
+              ExampleItem :key :json :label "|JSON & EDN" :category :snippet :summary "|Typed JsonValue encoding and try-parse-cirru-edn-as struct decoding" :code "|; \"Typed JsonValue & Cirru EDN Decoding\"\ndefstruct Config\n  :host String\n  :port Number\n\nlet\n    payload $ JsonValue :object $ {}\n      |lang (JsonValue :string |Calcit)\n      |version (JsonValue :string |0.85.0)\n      |wasm (JsonValue :bool true)\n    encoded $ .to-json payload\n    cfg $ try-parse-cirru-edn-as \"|{} (:host |localhost) (:port 8080)\" Config\n  println \"|JSON:\" encoded\n  println \"|Parsed Config:\" cfg\n  , encoded\n"
               ExampleItem :key :macros :label "|Macros & Quote" :category :snippet :summary "|Compile-time quasiquote (~ / ~@) and macroexpand inspection" :code "|; \"Compile-Time Macros, Quasiquote (~ / ~@) & macroexpand\"\nlet\n    x 42\n    items $ [] 1 2 3\n    ast $ quasiquote $ + ~x ~@items\n    expanded-thread $ macroexpand $ quote $ -> 10 (+ 5) (* 2)\n    expanded-when $ macroexpand $ quote $ when true (println |hi)\n  println \"|Quasiquote AST:\" ast\n  println \"|macroexpand ->:\" expanded-thread\n  println \"|macroexpand when:\" expanded-when\n  -> 10 (+ 5) (* 2)\n"
               ExampleItem :key :algorithms :label |Algorithms :category :snippet :summary "|Quicksort and Sieve of Eratosthenes in pure Calcit" :code "|; \"Quicksort & Sieve of Eratosthenes\"\ndef qsort $ the (Fn (List Number) (-> (List Number)))\n  fn (xs)\n    if (<= (count xs) 1) xs\n      let\n          pivot $ .unwrap-or (first xs) 0\n          tail $ rest xs\n          smaller $ .filter tail $ fn (x) (< x pivot)\n          larger $ .filter tail $ fn (x) (>= x pivot)\n        concat (qsort smaller) ([] pivot) (qsort larger)\n\ndef sieve $ the (Fn (List Number) (-> (List Number)))\n  fn (xs)\n    if (.empty? xs) (the (List Number) $ [])\n      let\n          p $ .unwrap-or (first xs) 2\n          tail $ rest xs\n          kept $ .filter tail $ fn (x) (not= 0 (.rem x p))\n        prepend (sieve kept) p\n\nlet\n    sorted $ the (List Number) $ qsort ([] 9 3 7 1 8 2 6 4 5)\n    primes $ the (List Number) $ sieve (range 2 31)\n  println \"|Quicksort:\" sorted\n  println \"|Primes <= 30:\" primes\n  count primes\n"
-              ExampleItem :key :snap-minimal :label "|Snapshot · Minimal" :category :snapshot :summary "|Single-namespace calcit.cirru Snapshot with typed entry" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |greet $ %{} :CodeEntry (:doc \"|Build a greeting string.\")\n          :schema $ quote $ Fn String (-> String)\n          :code $ quote\n            defn greet (name)\n              str \"|Hello from Snapshot, \" name \"|!\"\n        |main! $ %{} :CodeEntry (:doc \"|Entry point.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  msg $ greet |Calcit-0.84.1\n                println msg\n                , msg\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.main)\n"
+              ExampleItem :key :expressive-085 :label "|0.85 Expressiveness" :category :snippet :summary "|for-list/for-fold comprehensions, []/{} destructuring, generic fn with the, and nested match with :when guards" :code "|; \"Calcit 0.85.0 Expressiveness: comprehensions, destructuring, generics & guarded match\"\ndefstruct Score\n  :name String\n  :points Number\n\ndefenum Event\n  :scored Score\n  :bonus Number\n\ndef pick-or $ the (Fn (Option T) T (-> T) (:generics T))\n  fn (opt fallback)\n    match opt\n      (:some v) v\n      (:none) fallback\n\ndef describe-event $ the (Fn Event (-> String))\n  fn (ev)\n    match ev\n      (:scored (Score :name n :points p)) (:when (>= p 90))\n        str n \"| (gold:\" p \"|)\"\n      (:scored (Score :name n :points p))\n        str n \"| (\" p \"|)\"\n      (:bonus b) (:when (> b 0))\n        str \"|+\" b \"| bonus\"\n      (:bonus _) \"|no bonus\"\n\ndef format-pair $ the (Fn (List Number) (-> String))\n  fn (([] a b))\n    str a \"|+\" b \"|=\" (+ a b)\n\nlet\n    ([] first-n second-n) ([] 3 7)\n    ({} (:name top-name) (:points top-pts)) (Score :name |Ada :points 96)\n    evens $ for-list ((n (:range 1 9)) (:when (= 0 (&number:rem n 2))))\n      * n n\n    total $ for-fold (acc 0) ((x evens))\n      + acc x\n    events $ []\n      Event :scored (Score :name top-name :points top-pts)\n      Event :scored (Score :name |Lin :points 78)\n      Event :bonus 15\n    labels $ .map events describe-event\n    winner $ pick-or (Option :some top-name) |none\n  println \"|Destructured:\" first-n second-n (format-pair ([] first-n second-n))\n  println \"|for-list squares:\" evens \"|for-fold sum:\" total\n  println \"|Guarded match:\" labels \"|winner:\" winner\n  str winner \"|:\" total\n"
+              ExampleItem :key :snap-minimal :label "|Snapshot · Minimal" :category :snapshot :summary "|Single-namespace calcit.cirru Snapshot with typed entry" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |greet $ %{} :CodeEntry (:doc \"|Build a greeting string.\")\n          :schema $ quote $ Fn String (-> String)\n          :code $ quote\n            defn greet (name)\n              str \"|Hello from Snapshot, \" name \"|!\"\n        |main! $ %{} :CodeEntry (:doc \"|Entry point.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  msg $ greet |Calcit-0.85.0\n                println msg\n                , msg\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.main)\n"
               ExampleItem :key :snap-multi-ns :label "|Snapshot · Multi-NS" :category :snapshot :summary "|Multi-namespace Snapshot: demo.schema, demo.service & demo.main" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.schema $ %{} :FileEntry\n      :defs $ {}\n        |User $ %{} :CodeEntry (:doc \"|User record.\")\n          :schema $ quote StructDef\n          :code $ quote\n            defstruct User (:name String) (:active Bool)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.schema)\n    |demo.service $ %{} :FileEntry\n      :defs $ {}\n        |active-names $ %{} :CodeEntry (:doc \"|Return names of active users.\")\n          :schema $ quote $ Fn (List demo.schema/User) (-> (List String))\n          :code $ quote\n            defn active-names (users)\n              -> users\n                .filter $ fn (u) (:active u)\n                .map $ fn (u) (:name u)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.service\n            :require\n              demo.schema :refer $ User\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |main! $ %{} :CodeEntry (:doc \"|Run multi-namespace demo.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  users $ []\n                    User :name |Ada :active true\n                    User :name |Bob :active false\n                    User :name |Grace :active true\n                  names $ active-names users\n                println \"|Active users:\" names\n                .join-string names \"|, \"\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.main\n            :require\n              demo.schema :refer $ User\n              demo.service :refer $ active-names\n"
               ExampleItem :key :snap-trait-macro :label "|Snapshot · Trait & Macro" :category :snapshot :summary "|Snapshot with deftrait/defimpl and typed defmacro (:schema $ quote $ Macro ...)" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.macros $ %{} :FileEntry\n      :defs $ {}\n        |log-and-return $ %{} :CodeEntry (:doc \"|Log a label and return the evaluated expression.\")\n          :schema $ quote $ Macro Syntax Syntax (-> (Expr String))\n          :code $ quote\n            defmacro log-and-return (label expr)\n              quasiquote $ let\n                  v ~expr\n                println ~label v\n                , v\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.macros)\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |Printable $ %{} :CodeEntry (:doc \"|Formatting trait.\")\n          :schema $ quote Trait\n          :code $ quote\n            deftrait Printable\n              .show $ Fn Self (-> String)\n        |Metric $ %{} :CodeEntry (:doc \"|Metric struct.\")\n          :schema $ quote StructDef\n          :code $ quote\n            defstruct Metric (:key String) (:value Number) (:impls Printable)\n        |Metric-Printable $ %{} :CodeEntry (:doc \"|Printable impl for Metric.\")\n          :schema $ quote Impl\n          :code $ quote\n            defimpl Metric Printable\n              .show $ fn (self)\n                str (:key self) \"|=\" (:value self)\n        |main! $ %{} :CodeEntry (:doc \"|Entry point.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  m $ Metric :key |latency_ms :value 12\n                log-and-return \"|Metric:\" (.show m)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.main\n            :require\n              demo.macros :refer $ log-and-return\n"
               ExampleItem :key :snap-workflow :label "|Snapshot · Workflow" :category :snapshot :summary "|Calcium-style workflow Snapshot: demo.model, demo.updater & demo.main" :code "|{} (:package |demo)\n  :entries $ {}\n    :default $ {} (:mode :native) (:init-fn |demo.main/main!) (:reload-fn |demo.main/main!)\n      :modules $ []\n  :files $ {}\n    |demo.model $ %{} :FileEntry\n      :defs $ {}\n        |State $ %{} :CodeEntry (:doc \"|Workflow state.\")\n          :schema $ quote StructDef\n          :code $ quote\n            defstruct State (:rev Number) (:counters (Map Tag Number))\n        |Op $ %{} :CodeEntry (:doc \"|Typed workflow operations.\")\n          :schema $ quote EnumDef\n          :code $ quote\n            defenum Op\n              :inc Tag Number\n              :reset Tag\n        |init-state $ %{} :CodeEntry (:doc \"|Initial state.\")\n          :schema $ quote State\n          :code $ quote\n            def init-state $ State :rev 0 :counters $ {} (:clicks 0) (:runs 0)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote (ns demo.model)\n    |demo.updater $ %{} :FileEntry\n      :defs $ {}\n        |updater $ %{} :CodeEntry (:doc \"|Deterministic state reducer.\")\n          :schema $ quote $ Fn demo.model/State demo.model/Op (-> demo.model/State)\n          :code $ quote\n            defn updater (state op)\n              let\n                  next-state $ match op\n                    (:inc k delta)\n                      update-path state (:counters k) $ fn (n) (+ n delta)\n                    (:reset k)\n                      assoc-path state (:counters k) 0\n                assoc next-state :rev (+ (:rev next-state) 1)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.updater\n            :require\n              demo.model :refer $ State Op\n    |demo.main $ %{} :FileEntry\n      :defs $ {}\n        |main! $ %{} :CodeEntry (:doc \"|Replay operations and print converged state.\")\n          :schema $ quote $ Fn (-> String) (:features :io)\n          :code $ quote\n            defn main! ()\n              let\n                  ops $ []\n                    Op :inc :clicks 2\n                    Op :inc :runs 1\n                    Op :inc :clicks 3\n                    Op :reset :runs\n                  final-state $ .foldl ops init-state updater\n                println \"|Converged:\" final-state\n                str \"|rev=\" (:rev final-state) \"|, clicks=\" (.unwrap-or (get (:counters final-state) :clicks) 0)\n      :ns $ %{} :CodeEntry (:doc |)\n        :code $ quote\n          ns demo.main\n            :require\n              demo.model :refer $ Op init-state\n              demo.updater :refer $ updater\n"
@@ -424,7 +425,7 @@
             , &unit
           :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry
-          :doc "|Application entry point: restore storage, mount Respo UI, and boot Calcit 0.84.1 WASM."
+          :doc "|Application entry point: restore storage, mount Respo UI, and boot Calcit 0.85.0 WASM."
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
@@ -680,9 +681,9 @@
           :code $ quote $ defstruct PlaygroundState (:selected-key Tag) (:mode String) (:wasm-status String) (:code String) (:output String)
           :schema $ quote StructDef
         'build-run-tool $ %{} 'CodeEntry
-          :doc "|Build the asynchronous run_calcit WebMCP tool backed by Calcit 0.84.1 WASM."
+          :doc "|Build the asynchronous run_calcit WebMCP tool backed by Calcit 0.85.0 WASM."
           :code $ quote $ defn build-run-tool (on-after-run!)
-            mcp-schema/async-tool |run_calcit "|Execute Calcit snippet or calcit.cirru Snapshot code in the in-browser Calcit 0.84.1 WASM runtime and return structured output."
+            mcp-schema/async-tool |run_calcit "|Execute Calcit snippet or calcit.cirru Snapshot code in the in-browser Calcit 0.85.0 WASM runtime and return structured output."
               mcp-schema/schema-object "|Optional code override; runs current editor code if omitted."
                 {} $ |code $ mcp-schema/schema-string "|Optional Calcit snippet or calcit.cirru Snapshot source code to execute."
                 []
@@ -724,13 +725,15 @@
                   {} $ |category $ mcp-schema/schema-enum "|Filter by example category: snippet or snapshot." ([] |snippet |snapshot)
                   []
                 load-schema $ mcp-schema/schema-object "|Example selection parameters."
-                  {} $ |key $ mcp-schema/schema-string "|Example key such as basics, traits, or snap-minimal."
+                  {} $ |key $ mcp-schema/schema-enum "|Example key such as basics, expressive-085, traits, or snap-minimal."
+                    .map examples/examples $ fn (item)
+                      to-string $ :key item
                   [] |key
                 set-code-schema $ mcp-schema/schema-object "|Editor code replacement parameters."
                   {} $ |code $ mcp-schema/schema-string "|Calcit snippet or canonical calcit.cirru Snapshot EDN source code."
                   [] |code
               []
-                mcp-schema/WebMcpTool :name |list_examples :description "|List all 14 curated Calcit 0.84.1 playground examples (10 snippets and 4 calcit.cirru snapshots)." :input-schema list-schema :annotations read-only-ann :handler $ fn (args)
+                mcp-schema/WebMcpTool :name |list_examples :description "|List all 15 curated Calcit 0.85.0 playground examples (11 snippets and 4 calcit.cirru snapshots)." :input-schema list-schema :annotations read-only-ann :handler $ fn (args)
                   let
                       filtered $ match (get-opt-string args |category)
                         (:some cat)
@@ -754,7 +757,7 @@
                         |wasm_status $ JsonValue :string $ :wasm-status state
                         |code $ JsonValue :string $ :code state
                         |output $ JsonValue :string $ :output state
-                mcp-schema/WebMcpTool :name |load_example :description "|Load one of the 14 built-in Calcit 0.84.1 examples into the playground editor by key." :input-schema load-schema :annotations mut-ann :handler $ fn (args)
+                mcp-schema/WebMcpTool :name |load_example :description "|Load one of the 15 built-in Calcit 0.85.0 examples into the playground editor by key." :input-schema load-schema :annotations mut-ann :handler $ fn (args)
                   match (get-opt-string args |key)
                     (:some key-str)
                       match
@@ -813,6 +816,8 @@
                   do
                     assert= true $ .includes? json-str |snap-minimal
                     assert= true $ .includes? json-str |basics
+                    assert= true $ .includes? json-str |expressive-085
+                    assert= true $ .includes? json-str "|\"count\":15"
                 (:err e) (raise e)
               match
                 mcp/invoke-local-tool! |load_example $ {} $ |key (JsonValue :string |snap-minimal)
@@ -821,6 +826,14 @@
                     assert= true $ .includes? json-str |snapshot
                     assert= :snap-minimal @*selected
                     assert= |snapshot @*mode
+                (:err e) (raise e)
+              match
+                mcp/invoke-local-tool! |load_example $ {} $ |key (JsonValue :string |expressive-085)
+                (:ok json-str)
+                  do
+                    assert= true $ .includes? json-str |snippet
+                    assert= :expressive-085 @*selected
+                    assert= |snippet @*mode
                 (:err e) (raise e)
               assert= true $ .err? $ mcp/invoke-local-tool! |load_example
                 {} $ |key $ JsonValue :string |does-not-exist
