@@ -186,7 +186,8 @@
                   {} $ :class-name |pg-body
                   div
                     {} $ :class-name |pg-sidebar
-                    div $ {} (:class-name |pg-sidebar-title) (:inner-text "|Snippets (10)")
+                    div $ {} (:class-name |pg-sidebar-title)
+                      :inner-text $ str "|Snippets (" (.len examples/snippet-examples) "|)"
                     keyed->
                       {} $ :class-name |pg-demo-list
                       .map examples/snippet-examples $ fn (item) (render-example-button item selected-tab on-select-example!)
