@@ -109,7 +109,7 @@
                       detected $ bridge/detect-mode val
                     when (not= detected current-mode) (on-mode! detected)
                     , &unit
-                :on-keydown $ fn (e _d!)
+                :on-keydown $ the respo.schema/EventHandler $ fn (e _d!)
                   let
                       keycode $ .unwrap-or
                         js-nullish->option $ :keycode e
@@ -234,7 +234,7 @@
                 div
                   {} $ :class-name |pg-actions
                   button $ {} (:class-name "|pg-btn pg-btn-run") (:inner-text "|▶ Run")
-                    :on-click $ fn (_e _d!) (on-run!)
+                    :on-click $ the respo.schema/EventHandler $ fn (_e _d!) (on-run!)
                   div
                     {} $ :class-name |pg-nav-links
                     a $ {}
@@ -293,7 +293,7 @@
                   :class-name $ if active? "|pg-demo-item pg-demo-item-active" |pg-demo-item
                   :inner-text $ :label item
                   :title $ :summary item
-                  :on-click $ fn (_e _d!)
+                  :on-click $ the respo.schema/EventHandler $ fn (_e _d!)
                     on-select! item-key (:code item)
                       if
                         = (:category item) :snapshot
