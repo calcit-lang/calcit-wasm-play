@@ -219,16 +219,8 @@
           :doc "|Top navigation bar with live WASM 0.85.0 status, WebMCP pill, Run action, and external links."
           :code $ quote $ defcomp comp-nav (wasm-status wasm-error on-run!)
             let
-                status-class $ cond
-                    = wasm-status |ready
-                    , "|pg-badge pg-badge-ready"
-                  (= wasm-status |error) "|pg-badge pg-badge-error"
-                  true "|pg-badge pg-badge-loading"
-                status-label $ cond
-                    = wasm-status |ready
-                    , "|WASM v0.85.0"
-                  (= wasm-status |error) "|WASM Error"
-                  true |Loading...
+                status-class $ match wasm-status (|ready "|pg-badge pg-badge-ready") (|error "|pg-badge pg-badge-error") (_ "|pg-badge pg-badge-loading")
+                status-label $ match wasm-status (|ready "|WASM v0.85.0") (|error "|WASM Error") (_ |Loading...)
               div
                 {} $ :class-name |pg-header
                 div
@@ -656,13 +648,14 @@
           :tests $ [] $ %{} 'TestEntry (:name |hooks-state-roundtrip)
             :code $ quote $ let
                 *reel-ref $ ref $ assert-type (reel.typed/new-reel app.schema/store) (reel.typed/State app.schema/Op app.schema/Store)
-                d! $ fn (op)
-                  fn-type $ Fn app.schema/Op (-> Unit) (:features :io :state)
-                  reset! *reel-ref $ reel.typed/record-op updater @*reel-ref op |op-1 100
-                  , &unit
-                state-op $ fn (cursor next-state)
-                  fn-type $ Fn (List respo.schema/CoordKey) respo.schema/StateValue $ -> app.schema/Op
-                  app.schema/Op :states cursor next-state
+                d! $ the
+                  Fn app.schema/Op (-> Unit) (:features :io :state)
+                  fn (op)
+                    reset! *reel-ref $ reel.typed/record-op updater @*reel-ref op |op-1 100
+                    , &unit
+                state-op $ the
+                  Fn (List respo.schema/CoordKey) respo.schema/StateValue $ -> app.schema/Op
+                  fn (cursor next-state) (app.schema/Op :states cursor next-state)
                 states0 $ reel.typed/bind-reel-states @*reel-ref state-op
                 slot0 $ respo.hooks/use-state (respo.core/>> states0 :snippet) Tag :basics
               assert= :basics $ .get slot0
